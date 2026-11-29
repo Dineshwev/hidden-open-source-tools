@@ -24,7 +24,7 @@ function isHttpUrl(value: string) {
 }
 
 const publicUrl = readEnv("NEXT_PUBLIC_SUPABASE_URL");
-const adminUrl = readEnv("SUPABASE_URL");
+const adminUrl = readEnv("SUPABASE_URL") || publicUrl;
 const adminServiceRoleKey = readEnv("SUPABASE_SERVICE_ROLE_KEY");
 const publicAnonKey = readEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY");
 

@@ -11,7 +11,15 @@ function isPlaceholder(value) {
 	if (!value) return true;
 
 	const normalized = value.toLowerCase();
-	return normalized === 'undefined' || normalized === 'null' || normalized === 'none';
+	return (
+		normalized === 'undefined' ||
+		normalized === 'null' ||
+		normalized === 'none' ||
+		normalized.includes('replace-with') ||
+		normalized.includes('your-project-ref') ||
+		normalized.includes('<') ||
+		normalized.includes('>')
+	);
 }
 
 function isValidSupabaseUrl(value) {
@@ -35,15 +43,19 @@ function isValidSupabaseKey(value) {
 	return jwtLikePattern.test(value);
 }
 
+function getSupabaseUrl() {
+	return readEnv('NEXT_PUBLIC_SUPABASE_URL') || readEnv('SUPABASE_URL');
+}
+
 function hasValidSupabaseConfig() {
-	const supabaseUrl = readEnv('NEXT_PUBLIC_SUPABASE_URL');
+	const supabaseUrl = getSupabaseUrl();
 	const supabaseKey = readEnv('SUPABASE_SERVICE_ROLE_KEY');
 
 	return isValidSupabaseUrl(supabaseUrl) && isValidSupabaseKey(supabaseKey);
 }
 
 export function getSupabaseConfigDiagnostics() {
-	const supabaseUrl = readEnv('NEXT_PUBLIC_SUPABASE_URL');
+	const supabaseUrl = getSupabaseUrl();
 	const supabaseKey = readEnv('SUPABASE_SERVICE_ROLE_KEY');
 
 	const urlValid = isValidSupabaseUrl(supabaseUrl);
@@ -113,7 +125,7 @@ export function getSupabaseClient() {
 	}
 
 	cachedSupabase = createClient(
-		readEnv('NEXT_PUBLIC_SUPABASE_URL'),
+		getSupabaseUrl(),
 		readEnv('SUPABASE_SERVICE_ROLE_KEY')
 	);
 

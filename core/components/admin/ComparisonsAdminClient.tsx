@@ -38,18 +38,10 @@ export default function ComparisonsAdminClient() {
   async function fetchComparisons() {
     setLoading(true);
     try {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      console.log("Supabase URL:", supabaseUrl);
-      console.log("Supabase Key exists:", !!supabaseKey);
-      
       const { data, error } = await supabase
         .from("comparisons")
         .select("*")
         .order("created_at", { ascending: false });
-      
-      console.log("Raw data:", data);
-      console.log("Raw error:", error);
       
       if (error) {
         console.error("Supabase error:", error.message);

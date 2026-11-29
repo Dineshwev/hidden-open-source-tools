@@ -1,4 +1,5 @@
 import { getAdmin } from "../backend_lib/supabase-server.ts";
+import { getSupabaseBucketName } from "../backend_lib/supabase.js";
 import { AppError } from "../utils/appError.js";
 import { pickWeightedFile } from "../utils/mysteryWeights.js";
 
@@ -213,9 +214,11 @@ export async function unlockMysteryFile(userId) {
 
     let downloadUrl = selected.storage_path;
     if (downloadUrl && !downloadUrl.startsWith("http")) {
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseUrl =
+        process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
       if (supabaseUrl) {
-        downloadUrl = `${supabaseUrl}/storage/v1/object/public/mystery-bucket/${selected.storage_path}`;
+        const bucketName = getSupabaseBucketName();
+        downloadUrl = `${supabaseUrl}/storage/v1/object/public/${bucketName}/${selected.storage_path}`;
       }
     }
 
