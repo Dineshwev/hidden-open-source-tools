@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { Server, Sparkles, X, Trash2, ArrowRight } from "lucide-react";
 import {
   getSavedToolsMeta,
@@ -8,7 +9,10 @@ import {
   clearSavedSlugs,
   SavedToolMeta,
 } from "@/lib/saved-tools";
-import DockerStackModal from "./DockerStackModal";
+
+const DockerStackModal = dynamic(() => import("./DockerStackModal"), {
+  ssr: false,
+});
 
 export default function FloatingStackDock() {
   const [tools, setTools] = useState<SavedToolMeta[]>([]);
@@ -114,12 +118,14 @@ export default function FloatingStackDock() {
       </aside>
 
       {/* Docker Stack Modal */}
-      <DockerStackModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        tools={tools}
-        onRemoveTool={(slug) => removeSavedTool(slug)}
-      />
+      {isModalOpen && (
+        <DockerStackModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          tools={tools}
+          onRemoveTool={(slug) => removeSavedTool(slug)}
+        />
+      )}
     </>
   );
 }

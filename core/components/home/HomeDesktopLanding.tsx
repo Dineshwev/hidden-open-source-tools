@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Star, Zap, Search, ShieldCheck, DollarSign, Cpu, ChevronDown, Layers, Check } from "lucide-react";
 import { useEffect, useState } from "react";
-import SaaSTaxCalculator from "./SaaSTaxCalculator";
+import dynamic from "next/dynamic";
 import { getReplacedSaaS } from "@/lib/saas-replacements-map";
 import { BEST_TOOL_GUIDES } from "@/lib/best-guides";
 import { isToolSaved, toggleSaveTool } from "@/lib/saved-tools";
+
+const SaaSTaxCalculator = dynamic(() => import("./SaaSTaxCalculator"));
 
 const CATEGORIES = [
   { label: "Developer Tools", slug: "developer-tools", count: 116 },
@@ -426,7 +428,7 @@ function ToolCard({ tool }: { tool: Tool }) {
             <button
               type="button"
               onClick={handleToggleStack}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                 isSaved
                   ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-200"
                   : "border-white/15 bg-white/5 text-white/60 hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200"
@@ -597,7 +599,7 @@ export default function HomeDesktopLanding({
                 <Link
                   key={saas.slug}
                   href={`/alternatives/${saas.slug}`}
-                  className="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-white/70 transition hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200"
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-white/70 transition hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200"
                 >
                   <span className="text-xs">{saas.icon}</span>
                   <span>{saas.name}</span>
@@ -606,7 +608,7 @@ export default function HomeDesktopLanding({
               ))}
               <Link
                 href="/alternatives"
-                className="inline-flex items-center gap-1 rounded-full border border-cyan-400/30 bg-cyan-400/15 px-3 py-1 text-xs font-semibold text-cyan-200 hover:bg-cyan-400/25 transition"
+                className="inline-flex items-center gap-1 rounded-full border border-cyan-400/30 bg-cyan-400/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-400/25 transition"
               >
                 <span>All Alternatives</span>
                 <span>→</span>
@@ -622,7 +624,7 @@ export default function HomeDesktopLanding({
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-400">
             <DollarSign className="h-5 w-5" />
           </div>
-          <h3 className="mt-3 font-display text-base font-semibold text-white">$0 Subscriptions</h3>
+          <h2 className="mt-3 font-display text-base font-semibold text-white">$0 Subscriptions</h2>
           <p className="mt-1 text-xs sm:text-sm text-white/60 leading-relaxed">
             Eliminate recurring SaaS bills with battle-tested open-source alternatives and self-hosted deployments.
           </p>
@@ -632,7 +634,7 @@ export default function HomeDesktopLanding({
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-400">
             <ShieldCheck className="h-5 w-5" />
           </div>
-          <h3 className="mt-3 font-display text-base font-semibold text-white">Full Data Ownership</h3>
+          <h2 className="mt-3 font-display text-base font-semibold text-white">Full Data Ownership</h2>
           <p className="mt-1 text-xs sm:text-sm text-white/60 leading-relaxed">
             Keep sensitive customer data and source code under your control with privacy-first infrastructure.
           </p>
@@ -642,7 +644,7 @@ export default function HomeDesktopLanding({
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-400/10 text-purple-400">
             <Cpu className="h-5 w-5" />
           </div>
-          <h3 className="mt-3 font-display text-base font-semibold text-white">Lightweight & Fast</h3>
+          <h2 className="mt-3 font-display text-base font-semibold text-white">Lightweight & Fast</h2>
           <p className="mt-1 text-xs sm:text-sm text-white/60 leading-relaxed">
             No enterprise bloatware or forced feature gating. Streamlined software designed for builders.
           </p>

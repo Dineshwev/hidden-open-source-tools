@@ -7,42 +7,49 @@ export async function GET() {
   const siteUrl = getSiteUrl().replace(/\/$/, "");
   const supabase = getAdmin();
 
-  // Fetch top comparisons
   let comparisons: { slug: string; tool_a: string; tool_b: string }[] = [];
-  try {
-    const { data } = await supabase
-      .from("comparisons")
-      .select("slug, tool_a, tool_b")
-      .eq("status", "published")
-      .order("created_at", { ascending: false })
-      .limit(10);
-    if (data) {
-      comparisons = data
-        .map((d: any) => ({
-          slug: String(d.slug || ""),
-          tool_a: String(d.tool_a || ""),
-          tool_b: String(d.tool_b || ""),
-        }))
-        .filter((c) => c.slug);
-    }
-  } catch {}
-
-  // Fetch top alternatives
   let alternatives: { saas_name: string; saas_slug: string }[] = [];
+
   try {
-    const { data } = await supabase
-      .from("alternatives")
-      .select("saas_name, saas_slug")
-      .eq("status", "approved")
-      .order("saas_name", { ascending: true })
-      .limit(12);
-    if (data) {
-      alternatives = data
-        .map((d: any) => ({
-          saas_name: String(d.saas_name || ""),
-          saas_slug: String(d.saas_slug || ""),
-        }))
-        .filter((a) => a.saas_slug);
+    const dbFetch = Promise.all([
+      supabase
+        .from("comparisons")
+        .select("slug, tool_a, tool_b")
+        .eq("status", "published")
+        .order("created_at", { ascending: false })
+        .limit(10),
+      supabase
+        .from("alternatives")
+        .select("saas_name, saas_slug")
+        .eq("status", "approved")
+        .order("saas_name", { ascending: true })
+        .limit(12),
+    ]);
+
+    const timeout = new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), 1200)
+    );
+
+    const result = await Promise.race([dbFetch, timeout]);
+    if (result) {
+      const [compRes, altRes] = result;
+      if (compRes?.data) {
+        comparisons = compRes.data
+          .map((d: any) => ({
+            slug: String(d.slug || ""),
+            tool_a: String(d.tool_a || ""),
+            tool_b: String(d.tool_b || ""),
+          }))
+          .filter((c) => c.slug);
+      }
+      if (altRes?.data) {
+        alternatives = altRes.data
+          .map((d: any) => ({
+            saas_name: String(d.saas_name || ""),
+            saas_slug: String(d.saas_slug || ""),
+          }))
+          .filter((a) => a.saas_slug);
+      }
     }
   } catch {}
 

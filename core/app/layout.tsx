@@ -9,7 +9,6 @@ import { AuthProvider } from "@/lib/AuthProvider";
 import { getSiteUrl } from "@/lib/site-url";
 import { getApprovedSuccessToolCount } from "@/lib/tool-count";
 import Script from "next/script";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -162,7 +161,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 py-8 pt-4">{children}</main>
           <FloatingStackDock />
           <Footer />
-          <SpeedInsights />
         </AuthProvider>
       </body>
     </html>

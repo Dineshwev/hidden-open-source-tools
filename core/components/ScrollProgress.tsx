@@ -1,46 +1,46 @@
 "use client";
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useRef } from "react";
 
 export default function ScrollProgress() {
-  const [progress, setProgress] = useState(0);
+  const barRef = useRef<HTMLDivElement>(null);
   const tickingRef = useRef(false);
 
   useEffect(() => {
+    const updateProgress = () => {
+      if (!barRef.current) {
+        tickingRef.current = false;
+        return;
+      }
+      const winScroll = window.scrollY || document.documentElement.scrollTop;
+      const height =
+        document.documentElement.scrollHeight -
+        document.documentElement.clientHeight;
+      const ratio = height > 0 ? Math.min(Math.max(winScroll / height, 0), 1) : 0;
+      barRef.current.style.transform = `scaleX(${ratio})`;
+      tickingRef.current = false;
+    };
+
     const handleScroll = () => {
       if (tickingRef.current) return;
       tickingRef.current = true;
-
-      requestAnimationFrame(() => {
-        const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
-        const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-        const scrolled = (winScroll / height) * 100;
-        setProgress(scrolled);
-        tickingRef.current = false;
-      });
+      requestAnimationFrame(updateProgress);
     };
 
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-[100] h-1 origin-left bg-gradient-to-r from-transparent via-nebula-400 to-ember shadow-glow-sm">
-      <div 
-        className="h-full bg-gradient-to-r from-nebula-500 via-[#7f96ff] to-ember animate-pulse transition-all duration-300 ease-out"
-        style={{ 
-          transform: `scaleX(${progress / 100})`,
-          filter: `hue-rotate(${progress}deg)`
-        }}
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed top-0 left-0 right-0 z-[100] h-0.5 overflow-hidden bg-transparent"
+    >
+      <div
+        ref={barRef}
+        className="h-full w-full origin-left bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-400 will-change-transform"
+        style={{ transform: "scaleX(0)" }}
       />
-      {progress > 5 && (
-        <div className="absolute right-0 top-full mr-4 mt-1 w-20 -skew-x-12 bg-white/5 backdrop-blur-sm rounded-full p-1.5 shadow-glow-xs animate-glitch-scan">
-          <div className="h-1 bg-gradient-to-r from-aurora to-nebula-400 rounded-full animate-pulse" 
-               style={{ width: `${Math.min(progress, 100)}%` }} />
-        </div>
-      )}
     </div>
   );
 }
-
-

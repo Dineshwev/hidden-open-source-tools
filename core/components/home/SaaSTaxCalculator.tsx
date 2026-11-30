@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   DollarSign,
@@ -12,8 +13,12 @@ import {
   ShieldCheck,
   Calculator,
 } from "lucide-react";
-import DockerStackModal from "@/components/tools/DockerStackModal";
-import { StackToolItem } from "@/lib/docker-stack";
+import type { StackToolItem } from "@/lib/docker-stack";
+
+const DockerStackModal = dynamic(
+  () => import("@/components/tools/DockerStackModal"),
+  { ssr: false }
+);
 
 interface SaaSOption {
   id: string;
@@ -368,11 +373,13 @@ export default function SaaSTaxCalculator() {
       </div>
 
       {/* Linked Docker Stack Modal */}
-      <DockerStackModal
-        isOpen={isComposeModalOpen}
-        onClose={() => setIsComposeModalOpen(false)}
-        tools={matchedOsTools}
-      />
+      {isComposeModalOpen && (
+        <DockerStackModal
+          isOpen={isComposeModalOpen}
+          onClose={() => setIsComposeModalOpen(false)}
+          tools={matchedOsTools}
+        />
+      )}
     </section>
   );
 }

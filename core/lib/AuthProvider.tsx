@@ -1,9 +1,8 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { onAuthStateChanged, User, signOut } from "firebase/auth";
-import { auth } from "./firebase";
-import { clearToken, setToken } from "./auth";
+import type { User } from "firebase/auth";
+import { clearToken, getToken, setToken } from "./auth";
 
 interface AuthContextType {
   user: User | null;
@@ -13,40 +12,66 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
-  loading: true,
+  loading: false,
   logout: async () => {}
 });
 
 export function AuthProvider({ children }: { readonly children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setUser(firebaseUser);
-      if (firebaseUser) {
-        const token = await firebaseUser.getIdToken();
-        setToken(token);
-      } else {
-        clearToken();
-      }
-      setLoading(false);
-    });
+    // Avoid downloading/initializing Firebase Auth & IndexedDB for anonymous visitors
+    if (!getToken()) {
+      return;
+    }
 
-    return () => unsubscribe();
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+    setLoading(true);
+
+    Promise.all([import("firebase/auth"), import("./firebase")])
+      .then(([{ onAuthStateChanged }, { auth }]) => {
+        if (cancelled) return;
+        unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+          setUser(firebaseUser);
+          if (firebaseUser) {
+            const token = await firebaseUser.getIdToken();
+            setToken(token);
+          } else {
+            clearToken();
+          }
+          setLoading(false);
+        });
+      })
+      .catch(() => {
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      if (unsubscribe) unsubscribe();
+    };
   }, []);
 
   const logout = async () => {
-    await signOut(auth);
-    clearToken();
-    setUser(null);
+    try {
+      const [{ signOut }, { auth }] = await Promise.all([
+        import("firebase/auth"),
+        import("./firebase"),
+      ]);
+      await signOut(auth);
+    } finally {
+      clearToken();
+      setUser(null);
+    }
   };
 
   const value = React.useMemo(() => ({ user, loading, logout }), [user, loading]);
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {children}
     </AuthContext.Provider>
   );
 }

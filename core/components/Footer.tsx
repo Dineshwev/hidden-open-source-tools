@@ -82,10 +82,10 @@ export default function Footer() {
 
         <div className="space-y-4">
           <p className="text-sm font-semibold uppercase tracking-widest text-white/80">Platform</p>
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-2">
             {mainLinks.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="text-sm text-white/60 transition-colors hover:text-cyan-200">
+                <Link href={link.href} className="inline-block py-1 text-sm text-white/60 transition-colors hover:text-cyan-200">
                   {link.label}
                 </Link>
               </li>
@@ -95,10 +95,10 @@ export default function Footer() {
 
         <div className="space-y-4">
           <p className="text-sm font-semibold uppercase tracking-widest text-white/80">Explore</p>
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-2">
             {seoLinks.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="text-sm text-white/60 transition-colors hover:text-cyan-200">
+                <Link href={link.href} className="inline-block py-1 text-sm text-white/60 transition-colors hover:text-cyan-200">
                   {link.label}
                 </Link>
               </li>
@@ -108,10 +108,10 @@ export default function Footer() {
 
         <div className="space-y-4">
           <p className="text-sm font-semibold uppercase tracking-widest text-white/80">Legal & Trust</p>
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-2">
             {legalLinks.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="text-sm text-white/60 transition-colors hover:text-cyan-200">
+                <Link href={link.href} className="inline-block py-1 text-sm text-white/60 transition-colors hover:text-cyan-200">
                   {link.label}
                 </Link>
               </li>

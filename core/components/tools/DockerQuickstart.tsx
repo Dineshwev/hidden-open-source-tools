@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { Check, Copy, Terminal, Server, Layers } from "lucide-react";
-import DockerStackModal from "./DockerStackModal";
 import { getDockerSpec } from "@/lib/docker-specs";
+
+const DockerStackModal = dynamic(() => import("./DockerStackModal"), {
+  ssr: false,
+});
 
 interface DockerQuickstartProps {
   toolName: string;
@@ -169,11 +173,13 @@ ${cliEnv}${cliVolumes}  ${imageName}`;
         )}
       </div>
 
-      <DockerStackModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        tools={[{ name: toolName, slug }]}
-      />
+      {isModalOpen && (
+        <DockerStackModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          tools={[{ name: toolName, slug }]}
+        />
+      )}
     </section>
   );
 }
