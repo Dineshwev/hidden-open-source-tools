@@ -2,12 +2,22 @@
 
 import { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
-import { Search, X, Star, Sparkles, Filter, Frown, ArrowUpDown, RefreshCw, Bookmark, Share2, Check, Server } from "lucide-react";
+import { Search, X, Star, Sparkles, Filter, Frown, ArrowUpDown, RefreshCw, Bookmark, Share2, Check, Server, Code2, Scale } from "lucide-react";
 import ToolCard from "@/components/ToolCard";
 import { getSavedSlugs, toggleSaveTool } from "@/lib/saved-tools";
 import DockerStackModal from "@/components/tools/DockerStackModal";
 import { getReplacedSaaS, POPULAR_SAAS_FILTERS } from "@/lib/saas-replacements-map";
+import { formatLicense } from "@/lib/utils/license";
 import type { ScrapedTool } from "@/lib/types/scraped-tools.types";
+
+const POPULAR_LANGUAGES = ["TypeScript", "Go", "Rust", "Python", "JavaScript", "PHP"] as const;
+const POPULAR_LICENSES = [
+  { key: "MIT", label: "MIT" },
+  { key: "Apache-2.0", label: "Apache 2.0" },
+  { key: "AGPL-3.0", label: "AGPL 3.0" },
+  { key: "GPL-3.0", label: "GPL 3.0" },
+  { key: "BSD", label: "BSD" },
+] as const;
 
 type SortOption = "stars" | "newest" | "alpha" | "shuffle";
 
@@ -70,6 +80,8 @@ interface FreeToolsPageClientProps {
   readonly initialCategory?: string;
   readonly initialSearch?: string;
   readonly initialSaaS?: string;
+  readonly initialLanguage?: string;
+  readonly initialLicense?: string;
   readonly categoryCounts?: Record<string, number> | null;
 }
 
@@ -79,11 +91,15 @@ export default function FreeToolsPageClient({
   initialCategory = "all",
   initialSearch = "",
   initialSaaS = "all",
+  initialLanguage = "all",
+  initialLicense = "all",
   categoryCounts: categoryCountsProp
 }: FreeToolsPageClientProps) {
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || "all");
   const [selectedSaaS, setSelectedSaaS] = useState<string>(initialSaaS || "all");
+  const [selectedLanguage, setSelectedLanguage] = useState<string>(initialLanguage || "all");
+  const [selectedLicense, setSelectedLicense] = useState<string>(initialLicense || "all");
   const [sortOption, setSortOption] = useState<SortOption>("stars");
   const [shuffleSeed, setShuffleSeed] = useState(Date.now());
   const [savedSlugs, setSavedSlugs] = useState<Set<string>>(new Set());
@@ -175,7 +191,23 @@ export default function FreeToolsPageClient({
       });
     }
 
-    // Filter by Search Query (searches title, description, category, and replaced SaaS)
+    // Filter by Language
+    if (selectedLanguage && selectedLanguage !== "all") {
+      const targetLang = selectedLanguage.toLowerCase();
+      list = list.filter((tool) => (tool.language || "").toLowerCase() === targetLang);
+    }
+
+    // Filter by License
+    if (selectedLicense && selectedLicense !== "all") {
+      const targetLic = selectedLicense.toLowerCase();
+      list = list.filter((tool) => {
+        const rawLic = (tool.license || "").toLowerCase();
+        const formattedLic = tool.license ? formatLicense(tool.license).toLowerCase() : "";
+        return rawLic.includes(targetLic) || formattedLic.includes(targetLic);
+      });
+    }
+
+    // Filter by Search Query (searches title, description, category, language, license, and replaced SaaS)
     const query = searchQuery.trim().toLowerCase();
     if (query) {
       list = list.filter((tool) => {
@@ -183,11 +215,15 @@ export default function FreeToolsPageClient({
         const descMatch = (tool.description || "").toLowerCase().includes(query);
         const catMatch = (tool.raw_category || "").toLowerCase().includes(query);
         const urlMatch = (tool.webpage_url || "").toLowerCase().includes(query);
+        const langMatch = (tool.language || "").toLowerCase().includes(query);
+        const licMatch =
+          (tool.license || "").toLowerCase().includes(query) ||
+          (tool.license ? formatLicense(tool.license).toLowerCase().includes(query) : false);
         const rep = getReplacedSaaS(tool.slug || tool.id, tool.raw_category);
         const saasMatch = rep
           ? rep.saas.toLowerCase().includes(query) || rep.slug.toLowerCase().includes(query)
           : false;
-        return titleMatch || descMatch || catMatch || urlMatch || saasMatch;
+        return titleMatch || descMatch || catMatch || urlMatch || langMatch || licMatch || saasMatch;
       });
     }
 
@@ -204,15 +240,23 @@ export default function FreeToolsPageClient({
     }
 
     return sorted;
-  }, [initialTools, filterSavedOnly, savedSlugs, selectedCategory, selectedSaaS, searchQuery, sortOption, shuffleSeed]);
+  }, [initialTools, filterSavedOnly, savedSlugs, selectedCategory, selectedSaaS, selectedLanguage, selectedLicense, searchQuery, sortOption, shuffleSeed]);
 
   const activeCategoryDef = CATEGORY_DEFS.find((c) => c.key === selectedCategory) || CATEGORY_DEFS[0];
   const activeSaaSDef = POPULAR_SAAS_FILTERS.find((s) => s.slug === selectedSaaS);
-  const hasActiveFilters = selectedCategory !== "all" || selectedSaaS !== "all" || searchQuery.trim().length > 0 || filterSavedOnly;
+  const hasActiveFilters =
+    selectedCategory !== "all" ||
+    selectedSaaS !== "all" ||
+    selectedLanguage !== "all" ||
+    selectedLicense !== "all" ||
+    searchQuery.trim().length > 0 ||
+    filterSavedOnly;
 
   const handleResetFilters = () => {
     setSelectedCategory("all");
     setSelectedSaaS("all");
+    setSelectedLanguage("all");
+    setSelectedLicense("all");
     setSearchQuery("");
     setFilterSavedOnly(false);
   };
@@ -351,6 +395,57 @@ export default function FreeToolsPageClient({
                 >
                   <span className="text-[11px]">{s.icon}</span>
                   <span>{s.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ── Quick Tech Stack (Language) & License Filter Strip ── */}
+        <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.02] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-cyan-300/80">
+              <Code2 className="h-3.5 w-3.5" />
+              <span>Language:</span>
+            </span>
+            {POPULAR_LANGUAGES.map((lang) => {
+              const isSelected = selectedLanguage.toLowerCase() === lang.toLowerCase();
+              return (
+                <button
+                  key={lang}
+                  type="button"
+                  onClick={() => setSelectedLanguage(isSelected ? "all" : lang)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    isSelected
+                      ? "border border-cyan-400/50 bg-cyan-400/20 text-cyan-100 font-semibold"
+                      : "border border-white/5 bg-white/[0.03] text-white/70 hover:border-cyan-400/30 hover:text-white"
+                  }`}
+                >
+                  {lang}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-white/45">
+              <Scale className="h-3.5 w-3.5" />
+              <span>License:</span>
+            </span>
+            {POPULAR_LICENSES.map((lic) => {
+              const isSelected = selectedLicense.toLowerCase() === lic.key.toLowerCase();
+              return (
+                <button
+                  key={lic.key}
+                  type="button"
+                  onClick={() => setSelectedLicense(isSelected ? "all" : lic.key)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    isSelected
+                      ? "border border-emerald-400/50 bg-emerald-400/20 text-emerald-200 font-semibold"
+                      : "border border-white/5 bg-white/[0.03] text-white/70 hover:border-white/20 hover:text-white"
+                  }`}
+                >
+                  {lic.label}
                 </button>
               );
             })}

@@ -174,3 +174,23 @@ export function getAllCategorySlugs(): string[] {
 export function getCategoryMeta(slug: string): CategoryMeta | null {
   return CATEGORIES_DATA[slug] || null;
 }
+
+export function resolveCategorySlug(rawCategory?: string | null): string | null {
+  const raw = String(rawCategory || "").trim().toLowerCase();
+  if (!raw) return null;
+  if (CATEGORIES_DATA[raw]) return raw;
+
+  for (const meta of Object.values(CATEGORIES_DATA)) {
+    const label = meta.label.toLowerCase();
+    if (raw === label || raw.includes(label) || label.includes(raw)) {
+      return meta.slug;
+    }
+  }
+
+  for (const meta of Object.values(CATEGORIES_DATA)) {
+    if (meta.keywords.some((kw) => raw.includes(kw))) {
+      return meta.slug;
+    }
+  }
+  return "developer-tools";
+}

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Star, Zap, Search, ShieldCheck, DollarSign, Cpu, ChevronDown } from "lucide-react";
+import { ArrowRight, Star, Zap, Search, ShieldCheck, DollarSign, Cpu, ChevronDown, Layers, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import SaaSTaxCalculator from "./SaaSTaxCalculator";
 import { getReplacedSaaS } from "@/lib/saas-replacements-map";
 import { BEST_TOOL_GUIDES } from "@/lib/best-guides";
+import { isToolSaved, toggleSaveTool } from "@/lib/saved-tools";
 
 const CATEGORIES = [
   { label: "Developer Tools", slug: "developer-tools", count: 116 },
@@ -183,6 +184,145 @@ export const SAAS_REPLACEMENTS = [
   },
 ];
 
+export const TRENDING_VS_COMPARISONS = [
+  {
+    slug: "coolify-vs-vercel",
+    toolA: "Coolify",
+    toolB: "Vercel",
+    badge: "Self-Hosted PaaS",
+    hook: "Git push-to-deploy, preview PRs & auto-SSL on a $5 VPS without bandwidth markups.",
+  },
+  {
+    slug: "dokploy-vs-vercel",
+    toolA: "Dokploy",
+    toolB: "Vercel",
+    badge: "Docker + Traefik",
+    hook: "Zero serverless timeouts and multi-service Docker Compose deployments.",
+  },
+  {
+    slug: "plane-vs-linear",
+    toolA: "Plane",
+    toolB: "Linear",
+    badge: "Issue Tracking",
+    hook: "Self-hosted cycles, roadmaps, and Jira migration with $0 per-seat fees.",
+  },
+  {
+    slug: "openobserve-vs-datadog",
+    toolA: "OpenObserve",
+    toolB: "Datadog",
+    badge: "140x Lower Log Cost",
+    hook: "Rust + S3 Parquet log & trace ingestion replacing $15/host Datadog bills.",
+  },
+  {
+    slug: "signoz-vs-datadog",
+    toolA: "SigNoz",
+    toolB: "Datadog",
+    badge: "OpenTelemetry APM",
+    hook: "Native OpenTelemetry traces, metrics, and logs backed by fast ClickHouse storage.",
+  },
+  {
+    slug: "authentik-vs-auth0",
+    toolA: "Authentik",
+    toolB: "Auth0",
+    badge: "Enterprise SSO",
+    hook: "Visual SAML/OIDC flows and MFA in Docker without Auth0's steep MAU pricing cliff.",
+  },
+  {
+    slug: "pocketbase-vs-supabase",
+    toolA: "PocketBase",
+    toolB: "Supabase",
+    badge: "1-Binary vs Postgres",
+    hook: "Compare <100MB Go + SQLite simplicity against multi-container Postgres & pgvector.",
+  },
+  {
+    slug: "bruno-vs-postman",
+    toolA: "Bruno",
+    toolB: "Postman",
+    badge: "Git-Native API Client",
+    hook: "Offline plain-text .bru collections committed straight to Git — zero forced cloud sync.",
+  },
+  {
+    slug: "docuseal-vs-docusign",
+    toolA: "DocuSeal",
+    toolB: "DocuSign",
+    badge: "Free eSignatures",
+    hook: "Unlimited legally binding PDF envelope signing in Docker vs $40/seat DocuSign limits.",
+  },
+  {
+    slug: "appflowy-vs-notion",
+    toolA: "AppFlowy",
+    toolB: "Notion",
+    badge: "Local-First Docs",
+    hook: "Rust + Flutter offline speed and self-hosted workspace privacy without per-user fees.",
+  },
+  {
+    slug: "twenty-vs-hubspot",
+    toolA: "Twenty",
+    toolB: "HubSpot",
+    badge: "Open-Source CRM",
+    hook: "Modern Notion-style CRM with GraphQL APIs and self-hosted Postgres vs $90/seat HubSpot.",
+  },
+  {
+    slug: "baserow-vs-airtable",
+    toolA: "Baserow",
+    toolB: "Airtable",
+    badge: "100k+ Row No-Code DB",
+    hook: "PostgreSQL-backed smart spreadsheets without Airtable's 50,000-record cap.",
+  },
+];
+
+const FEATURED_TABS = [
+  { key: "all", label: "Top Picks" },
+  { key: "dev", label: "Developer & API" },
+  { key: "selfhost", label: "Self-Hosting & PaaS" },
+  { key: "analytics", label: "Observability & Analytics" },
+  { key: "work", label: "Productivity & Business" },
+] as const;
+
+type FeaturedTabKey = (typeof FEATURED_TABS)[number]["key"];
+
+function matchesFeaturedTab(tool: Tool, tab: FeaturedTabKey): boolean {
+  if (tab === "all") return true;
+  const cat = (tool.category || "").toLowerCase();
+  const slug = (tool.slug || "").toLowerCase();
+  const desc = (tool.description || "").toLowerCase();
+
+  if (tab === "dev") {
+    return (
+      cat.includes("developer") ||
+      /gitea|appwrite|pocketbase|bruno|hoppscotch|supabase|n8n/.test(slug) ||
+      desc.includes("api") ||
+      desc.includes("backend")
+    );
+  }
+  if (tab === "selfhost") {
+    return (
+      cat.includes("self-host") ||
+      cat.includes("security") ||
+      /coolify|dokploy|uptime-kuma|beszel|authentik|vaultwarden|immich/.test(slug) ||
+      desc.includes("self-host") ||
+      desc.includes("docker")
+    );
+  }
+  if (tab === "analytics") {
+    return (
+      cat.includes("analytics") ||
+      /plausible|umami|meilisearch|openobserve|signoz|posthog|beszel/.test(slug) ||
+      desc.includes("analytics") ||
+      desc.includes("observability") ||
+      desc.includes("monitoring")
+    );
+  }
+  if (tab === "work") {
+    return (
+      cat.includes("productivity") ||
+      cat.includes("business") ||
+      /plane|docuseal|nocodb|baserow|twenty|appflowy|outline|postiz/.test(slug)
+    );
+  }
+  return true;
+}
+
 export type Tool = {
   id: string;
   name: string;
@@ -205,6 +345,28 @@ function stripMarkdown(text: string): string {
 
 function ToolCard({ tool }: { tool: Tool }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
+
+  useEffect(() => {
+    setIsSaved(isToolSaved(tool.slug));
+    const handleSavedChange = () => {
+      setIsSaved(isToolSaved(tool.slug));
+    };
+    window.addEventListener("cloudrain:saved-change", handleSavedChange);
+    return () => window.removeEventListener("cloudrain:saved-change", handleSavedChange);
+  }, [tool.slug]);
+
+  const handleToggleStack = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const next = toggleSaveTool(tool.slug, {
+      name: tool.name,
+      url: tool.url,
+      category: tool.category,
+    });
+    setIsSaved(next);
+  };
+
   const domain = (() => {
     try {
       return new URL(tool.url).hostname.replace(/^www\./, "");
@@ -250,16 +412,40 @@ function ToolCard({ tool }: { tool: Tool }) {
             </div>
           </div>
 
-          {(tool.github_stars ?? 0) > 0 && (
-            <div className="flex shrink-0 items-center gap-1 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-xs font-medium text-amber-300">
-              <Star className="h-3 w-3 fill-amber-300/40 text-amber-300" />
-              <span>
-                {(tool.github_stars ?? 0) >= 1000
-                  ? `${((tool.github_stars ?? 0) / 1000).toFixed(1)}k`
-                  : tool.github_stars}
-              </span>
-            </div>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {(tool.github_stars ?? 0) > 0 && (
+              <div className="flex items-center gap-1 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-xs font-medium text-amber-300">
+                <Star className="h-3 w-3 fill-amber-300/40 text-amber-300" />
+                <span>
+                  {(tool.github_stars ?? 0) >= 1000
+                    ? `${((tool.github_stars ?? 0) / 1000).toFixed(1)}k`
+                    : tool.github_stars}
+                </span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={handleToggleStack}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition ${
+                isSaved
+                  ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-200"
+                  : "border-white/15 bg-white/5 text-white/60 hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200"
+              }`}
+              title={isSaved ? "In your Docker Stack (click to remove)" : "Add to your multi-tool Docker Stack"}
+            >
+              {isSaved ? (
+                <>
+                  <Check className="h-3 w-3 text-emerald-300" />
+                  <span>Stacked</span>
+                </>
+              ) : (
+                <>
+                  <Layers className="h-3 w-3 text-cyan-300" />
+                  <span>+ Stack</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         <p className="mt-3.5 line-clamp-2 text-sm leading-relaxed text-white/60">
@@ -300,6 +486,12 @@ export default function HomeDesktopLanding({
   const [totalCount, setTotalCount] = useState(initialCount || 479);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<FeaturedTabKey>("all");
+
+  const visibleFeaturedTools = (() => {
+    const matched = tools.filter((t) => matchesFeaturedTab(t, activeTab));
+    return (matched.length >= 3 ? matched : tools).slice(0, 6);
+  })();
 
   const faqs = [
     {
@@ -482,9 +674,9 @@ export default function HomeDesktopLanding({
         </div>
       </section>
 
-      {/* ── Featured Tools ── */}
+      {/* ── Featured Tools with Interactive Category Filter Tabs ── */}
       <section>
-        <div className="mb-5 flex items-center justify-between">
+        <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs uppercase tracking-[0.25em] text-white/40">Featured tools</p>
             <h2 className="mt-1 font-display text-2xl font-bold text-white">Popular Open-Source Gems</h2>
@@ -497,9 +689,36 @@ export default function HomeDesktopLanding({
           </Link>
         </div>
 
-        {tools.length > 0 ? (
+        {/* Interactive Category Switcher Pills */}
+        <div
+          role="tablist"
+          aria-label="Filter featured open-source tools"
+          className="mb-5 flex flex-wrap gap-2"
+        >
+          {FEATURED_TABS.map((tab) => {
+            const isSelected = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setActiveTab(tab.key)}
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                  isSelected
+                    ? "border-cyan-400/50 bg-cyan-400/15 text-cyan-200 shadow-sm shadow-cyan-500/10"
+                    : "border-white/10 bg-white/[0.03] text-white/65 hover:border-white/25 hover:text-white"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {visibleFeaturedTools.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {tools.slice(0, 6).map((tool) => (
+            {visibleFeaturedTools.map((tool) => (
               <ToolCard key={tool.id} tool={tool} />
             ))}
           </div>
@@ -518,6 +737,60 @@ export default function HomeDesktopLanding({
           >
             Browse all {totalCount}+ tools in Directory <ArrowRight className="h-4 w-4" />
           </Link>
+        </div>
+      </section>
+
+      {/* ── Trending Head-to-Head Comparisons (/vs/[slug]) ── */}
+      <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8">
+        <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+          <div>
+            <p className="text-xs uppercase tracking-[0.25em] text-cyan-300/80 font-semibold">
+              2026 Architecture &amp; Pricing Verdicts
+            </p>
+            <h2 className="mt-1 font-display text-2xl font-bold text-white">
+              Trending Open-Source vs. SaaS Comparisons
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-white/55">
+              Side-by-side technical benchmarks, 5-axis radar scores, Docker Compose footprints, and annual cost savings.
+            </p>
+          </div>
+          <Link
+            href="/vs"
+            className="text-xs font-semibold text-cyan-300 transition hover:text-cyan-200 flex items-center gap-1 sm:self-end shrink-0"
+          >
+            View all 55+ comparisons <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          {TRENDING_VS_COMPARISONS.map((item) => (
+            <Link
+              key={item.slug}
+              href={`/vs/${item.slug}`}
+              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-black/40 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-400/35 hover:bg-white/[0.05]"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="inline-flex rounded-full border border-cyan-400/25 bg-cyan-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-200">
+                    {item.badge}
+                  </span>
+                  <ArrowRight className="h-4 w-4 text-white/30 transition group-hover:translate-x-0.5 group-hover:text-cyan-300 shrink-0" />
+                </div>
+                <h3 className="font-display text-base font-bold text-white transition group-hover:text-cyan-300">
+                  {item.toolA} <span className="font-normal text-cyan-400">vs</span> {item.toolB}
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-white/60 line-clamp-2">
+                  {item.hook}
+                </p>
+              </div>
+              <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between text-[11px]">
+                <span className="text-white/40">5-Axis Radar &amp; Cost Calc</span>
+                <span className="font-semibold text-cyan-200 group-hover:text-white transition">
+                  Read Verdict →
+                </span>
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 

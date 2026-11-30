@@ -13,15 +13,28 @@ const REDUNDANT_GITHUB_SECTION_LINE_REGEX =
 const GITHUB_STATS_HEADING_REGEX =
   /^#{1,6}\s+(?:GitHub\s+Stats|GitHub\s+Statistics|Repository\s+Stats)\s*$/i;
 
+const DUPLICATE_STRUCTURED_HEADING_REGEX =
+  /^#{1,6}\s+(?:Pros|Cons|Strengths|Trade-offs(?:\s*&\s*Limitations)?|Limitations(?:\s*&\s*Trade-offs)?|Best\s+For|Not\s+Ideal\s+For|Not\s+For|Deployment|Key\s+Features|Integrations|Pricing)\s*$/i;
+
 const ANY_MARKDOWN_HEADING_REGEX = /^#{1,6}\s+.+$/;
+
+export type CleanToolMarkdownOptions = {
+  stripStructuredDuplicates?: boolean;
+  toolName?: string;
+};
 
 /**
  * Cleans tool markdown content by:
  * 1. Removing volatile lines: Stars, Forks, Open Issues, Contributors, Last Commit, Latest Release, Watchers.
  * 2. Removing empty "## GitHub Stats" headings when no content remains in that section.
- * 3. Cleaning up excessive blank lines.
+ * 3. Optionally removing duplicate sections ("## Pros", "## Cons", "## Best For", "## Not Ideal For", "## Deployment")
+ *    that are already rendered as dedicated visual cards on the tool page.
+ * 4. Cleaning up excessive blank lines.
  */
-export function cleanToolMarkdownContent(markdown: string | null | undefined): string {
+export function cleanToolMarkdownContent(
+  markdown: string | null | undefined,
+  options?: { stripStructuredDuplicates?: boolean; toolName?: string }
+): string {
   if (!markdown || typeof markdown !== "string") return "";
 
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
@@ -30,12 +43,22 @@ export function cleanToolMarkdownContent(markdown: string | null | undefined): s
   let inGitHubStatsSection = false;
   let gitHubStatsHeaderIndex = -1;
   let statsSectionHasContent = false;
+  let inSkippedDuplicateSection = false;
+
+  const escapedName = options?.toolName
+    ? options.toolName.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    : null;
+  const redundantTitleHeadingRegex = escapedName
+    ? new RegExp(`^#{1,3}\\s+${escapedName}\\s*$`, "i")
+    : null;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const isHeading = ANY_MARKDOWN_HEADING_REGEX.test(line);
 
     if (isHeading) {
+      inSkippedDuplicateSection = false;
+
       if (inGitHubStatsSection) {
         if (!statsSectionHasContent && gitHubStatsHeaderIndex >= 0) {
           output.splice(gitHubStatsHeaderIndex, 1);
@@ -45,12 +68,25 @@ export function cleanToolMarkdownContent(markdown: string | null | undefined): s
         statsSectionHasContent = false;
       }
 
+      if (redundantTitleHeadingRegex && redundantTitleHeadingRegex.test(line.trim())) {
+        continue;
+      }
+
+      if (options?.stripStructuredDuplicates && DUPLICATE_STRUCTURED_HEADING_REGEX.test(line.trim())) {
+        inSkippedDuplicateSection = true;
+        continue;
+      }
+
       if (GITHUB_STATS_HEADING_REGEX.test(line)) {
         inGitHubStatsSection = true;
         gitHubStatsHeaderIndex = output.length;
         output.push(line);
         continue;
       }
+    }
+
+    if (inSkippedDuplicateSection) {
+      continue;
     }
 
     // Check if this line is a volatile stat or an empty "Not available" stub row

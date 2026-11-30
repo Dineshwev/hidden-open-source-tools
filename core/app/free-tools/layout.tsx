@@ -29,10 +29,11 @@ import { getApprovedSuccessToolCount } from "@/lib/tool-count";
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getSiteUrl();
   const toolCount = await getApprovedSuccessToolCount();
-  const description = `Browse ${toolCount}+ open-source developer tools and software projects. Review descriptions, source links, licenses, and deployment details where available.`;
+  const title = "Open-Source Developer Tools & Self-Hosted Directory (2026)";
+  const description = `Browse ${toolCount}+ verified open-source tools and free SaaS replacements. Filter by GitHub stars, SPDX license, Docker Compose readiness, and SaaS replaced.`;
 
   return {
-    title: "Open-Source Developer Tools Directory",
+    title,
     description,
     alternates: {
       canonical: "/free-tools"
@@ -40,12 +41,12 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       type: "website",
       url: `${siteUrl}/free-tools`,
-      title: "Open-Source Developer Tools Directory",
+      title: `${title} | The Cloud Rain`,
       description
     },
     twitter: {
       card: "summary_large_image",
-      title: "Open-Source Developer Tools Directory",
+      title: `${title} | The Cloud Rain`,
       description
     }
   };

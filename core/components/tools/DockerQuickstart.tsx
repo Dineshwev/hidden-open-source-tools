@@ -9,9 +9,10 @@ interface DockerQuickstartProps {
   toolName: string;
   slug: string;
   repoOwner?: string | null;
+  githubUrl?: string | null;
 }
 
-export default function DockerQuickstart({ toolName, slug, repoOwner }: DockerQuickstartProps) {
+export default function DockerQuickstart({ toolName, slug, repoOwner, githubUrl }: DockerQuickstartProps) {
   const [activeTab, setActiveTab] = useState<"compose" | "cli">("compose");
   const [copied, setCopied] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -71,7 +72,18 @@ ${cliEnv}${cliVolumes}  ${imageName}`;
             <Server className="h-4 w-4" />
           </span>
           <div>
-            <h2 className="font-display text-lg font-bold text-white">Self-Host with Docker</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-lg font-bold text-white">Self-Host with Docker</h2>
+              {spec.verified ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                  ✓ Verified Compose Spec
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                  Starter Template
+                </span>
+              )}
+            </div>
             <p className="text-xs text-white/50">Run {toolName} locally or on your private VPS with zero cloud lock-in.</p>
           </div>
         </div>
@@ -141,9 +153,21 @@ ${cliEnv}${cliVolumes}  ${imageName}`;
         </pre>
       </div>
 
-      <p className="mt-3 text-[11px] text-white/40 leading-relaxed">
-        💡 Note: Adjust port mappings and storage volumes as specified in {toolName}&apos;s official repository documentation.
-      </p>
+      <div className="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] text-white/50 leading-relaxed">
+        <p>
+          💡 {spec.notes || `Adjust port mappings and storage volumes as specified in ${toolName}'s official repository documentation.`}
+        </p>
+        {githubUrl && (
+          <a
+            href={githubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0 font-semibold text-cyan-300 hover:text-cyan-200 transition"
+          >
+            Check official repo docs ↗
+          </a>
+        )}
+      </div>
 
       <DockerStackModal
         isOpen={isModalOpen}

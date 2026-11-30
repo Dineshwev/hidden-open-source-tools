@@ -9,8 +9,8 @@ export const revalidate = 3600;
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getSiteUrl();
   const toolCount = await getApprovedSuccessToolCount();
-  const title = "Open-Source Tools and Comparisons | The Cloud Rain";
-  const description = `Explore ${toolCount}+ open-source tools and developer resources. Compare projects and read practical guides to help evaluate software for your workflow.`;
+  const title = `Best Open-Source SaaS Alternatives & Self-Hosted Tools (2026) | The Cloud Rain`;
+  const description = `Replace Notion, Jira, Firebase, Datadog & 85+ SaaS tools with ${toolCount}+ verified open-source alternatives. Compare GitHub stars, Docker Compose configs, VPS sizing & cost savings.`;
 
   return {
     title: { absolute: title },
@@ -36,26 +36,54 @@ export default async function HomePage() {
   const toolCount = await getApprovedSuccessToolCount();
   const supabase = getAdmin();
 
+  const FEATURED_SLUGS = [
+    "gitea",
+    "plausible",
+    "uptime-kuma",
+    "meilisearch",
+    "appwrite",
+    "coolify",
+    "plane",
+    "pocketbase",
+    "docuseal",
+    "beszel",
+    "bruno",
+    "hoppscotch",
+    "openobserve",
+    "signoz",
+    "authentik",
+    "vaultwarden",
+    "nocodb",
+    "baserow",
+    "twenty",
+    "n8n",
+    "appflowy",
+    "outline",
+    "immich",
+    "postiz",
+  ];
+
   const { data: initialToolsData } = await supabase
     .from("open_source_tools")
     .select("id, name, slug, description, category, url, logo_url, github_stars")
     .eq("status", "approved")
-    .in("slug", ["gitea", "plausible", "uptime-kuma", "meilisearch", "appwrite", "coolify"])
-    .limit(6);
+    .in("slug", FEATURED_SLUGS)
+    .order("github_stars", { ascending: false, nullsFirst: false })
+    .limit(24);
 
   const rawList = [...(initialToolsData ?? [])];
-  if (rawList.length < 6) {
+  if (rawList.length < 18) {
     const { data: fallbackTools } = await supabase
       .from("open_source_tools")
       .select("id, name, slug, description, category, url, logo_url, github_stars")
       .eq("status", "approved")
       .order("github_stars", { ascending: false, nullsFirst: false })
-      .limit(6);
+      .limit(24);
 
     if (fallbackTools && fallbackTools.length > 0) {
       const existingSlugs = new Set(rawList.map((t) => String(t.slug)));
       for (const t of fallbackTools) {
-        if (!existingSlugs.has(String(t.slug)) && rawList.length < 6) {
+        if (!existingSlugs.has(String(t.slug)) && rawList.length < 24) {
           rawList.push(t);
         }
       }

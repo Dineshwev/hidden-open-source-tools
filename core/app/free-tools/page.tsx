@@ -15,8 +15,8 @@ export const revalidate = 3600;
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getSiteUrl();
   const toolCount = await getApprovedSuccessToolCount();
-  const pageTitle = `Open-Source Developer Tools & SaaS Alternatives Directory`;
-  const pageDescription = `Browse ${toolCount}+ curated open-source developer tools, self-hosted software, and privacy-focused SaaS alternatives. Discover GitHub repos, ratings, and deployment options.`;
+  const pageTitle = `Open-Source Developer Tools & Self-Hosted Directory (2026)`;
+  const pageDescription = `Browse ${toolCount}+ verified open-source tools and free SaaS replacements. Filter by GitHub stars, SPDX license, Docker Compose readiness, and SaaS replaced.`;
 
   return {
     title: pageTitle,
@@ -78,6 +78,8 @@ function mapOpenSourceTool(row: any): ScrapedTool {
     category: normalizeDbCategory(row?.category),
     raw_category: row?.category ? String(row.category) : null,
     github_stars: typeof row?.github_stars === "number" ? row.github_stars : null,
+    language: row?.language ? String(row.language) : null,
+    license: row?.license ? String(row.license) : null,
     source_site: row?.source_site ?? null,
     status: "approved",
     scraped_at: String(row?.created_at || row?.scraped_at || row?.inserted_at || row?.updated_at || new Date(0).toISOString()),
@@ -89,13 +91,19 @@ function mapOpenSourceTool(row: any): ScrapedTool {
 export default async function FreeToolsPage({
   searchParams
 }: {
-  searchParams?: { search?: string | string[]; category?: string | string[]; saas?: string | string[] };
+  searchParams?: {
+    search?: string | string[];
+    category?: string | string[];
+    saas?: string | string[];
+    language?: string | string[];
+    license?: string | string[];
+  };
 }) {
   const supabase = getAdmin();
   const { data, error } = await supabase
     .from("open_source_tools")
     .select(
-      "id, slug, name, description, logo_url, url, category, github_stars, status, created_at"
+      "id, slug, name, description, logo_url, url, category, github_stars, language, license, status, created_at"
     )
     .eq("status", "approved")
     .order("github_stars", { ascending: false, nullsFirst: false });
@@ -107,6 +115,8 @@ export default async function FreeToolsPage({
   const searchTerm = normalizeSearchTerm(searchParams?.search)?.trim() || "";
   const categoryParam = normalizeSearchTerm(searchParams?.category)?.trim() || "";
   const saasParam = normalizeSearchTerm(searchParams?.saas)?.trim() || "";
+  const languageParam = normalizeSearchTerm(searchParams?.language)?.trim() || "";
+  const licenseParam = normalizeSearchTerm(searchParams?.license)?.trim() || "";
 
   const uniqueRows = error || !Array.isArray(data) ? [] : dedupeToolRowsBySlug(data);
   const initialTools = uniqueRows.map(mapOpenSourceTool);
@@ -141,6 +151,8 @@ export default async function FreeToolsPage({
       initialCategory={categoryParam || "all"}
       initialSearch={searchTerm}
       initialSaaS={saasParam || "all"}
+      initialLanguage={languageParam || "all"}
+      initialLicense={licenseParam || "all"}
       categoryCounts={counts}
     />
   );

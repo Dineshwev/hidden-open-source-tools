@@ -1,14 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Radar } from "lucide-react";
+import { Radar, Star, Scale, Code2, Server, DollarSign } from "lucide-react";
 import { VERIFIED_DOCKER_SPECS } from "@/lib/docker-specs";
 import { VERIFIED_SAAS_PRICING } from "@/lib/pricing-data";
+import { formatLicense } from "@/lib/utils/license";
 
-type ToolLink = {
+export type ToolLink = {
   name: string;
   slug: string;
   type: "tool" | "alternative";
+  github_stars?: number | null;
+  github_forks?: number | null;
+  license?: string | null;
+  language?: string | null;
+  github_last_commit?: string | null;
 };
 
 type AxisScore = {
@@ -45,98 +51,247 @@ function normalizeKey(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
-function isLikelySaas(name: string, toolLinks: ToolLink[]): boolean {
+function findToolMeta(name: string, toolLinks: ToolLink[]): ToolLink | undefined {
   const norm = normalizeKey(name);
-  if (toolLinks.some((l) => l.type === "alternative" && (l.slug === norm || l.name.toLowerCase() === name.toLowerCase()))) {
-    return true;
+  const compact = norm.replace(/-/g, "");
+  return (
+    toolLinks.find(
+      (l) =>
+        l.type === "tool" &&
+        (l.name.toLowerCase() === name.toLowerCase() ||
+          normalizeKey(l.slug) === norm ||
+          normalizeKey(l.slug).replace(/-/g, "") === compact)
+    ) ||
+    toolLinks.find(
+      (l) =>
+        l.name.toLowerCase() === name.toLowerCase() ||
+        normalizeKey(l.slug) === norm ||
+        normalizeKey(l.slug).replace(/-/g, "") === compact
+    )
+  );
+}
+
+function findSaasPricing(name: string) {
+  const norm = normalizeKey(name);
+  if (VERIFIED_SAAS_PRICING[norm]) return VERIFIED_SAAS_PRICING[norm];
+  const firstToken = norm.split("-")[0] || "";
+  if (firstToken && VERIFIED_SAAS_PRICING[firstToken]) {
+    return VERIFIED_SAAS_PRICING[firstToken];
   }
-  if (VERIFIED_SAAS_PRICING[norm]) return true;
-  return /^(auth0|okta|jira|linear|notion|firebase|datadog|intercom|retool|hubspot|salesforce|slack|docusign|postman|airtable|vercel|railway|heroku|aws|s3|google|mixpanel|amplitude|sentry|mailchimp|shopify|figma|typeform|zendesk|buffer|algolia|pinecone|mongodb|redis|hashicorp|1password|calendly|zapier|loom|langsmith)$/i.test(
+  return undefined;
+}
+
+function isLikelySaas(name: string, toolLinks: ToolLink[]): boolean {
+  const meta = findToolMeta(name, toolLinks);
+  if (meta?.type === "tool") return false;
+  if (meta?.type === "alternative") return true;
+  if (findSaasPricing(name)) return true;
+  const norm = normalizeKey(name);
+  return /^(auth0|okta|jira|linear|notion|firebase|datadog|intercom|retool|hubspot|salesforce|slack|docusign|postman|airtable|vercel|railway|heroku|aws|s3|google|mixpanel|amplitude|sentry|mailchimp|shopify|figma|typeform|zendesk|buffer|algolia|pinecone|mongodb|redis|hashicorp|1password|calendly|zapier|loom|langsmith|visualping|hootsuite|plex|tableau)$/i.test(
     norm.split("-")[0] || ""
   );
 }
 
+function clamp(val: number, min = 25, max = 99): number {
+  return Math.min(max, Math.max(min, Math.round(val)));
+}
+
+function computeToolScores(
+  name: string,
+  meta: ToolLink | undefined,
+  isSaas: boolean
+) {
+  const slug = normalizeKey(meta?.slug || name);
+  const pricing = findSaasPricing(name);
+  const dockerSpec = VERIFIED_DOCKER_SPECS[slug];
+  const lang = (meta?.language || "").toLowerCase();
+  const lic = (meta?.license || "").toUpperCase();
+  const stars = meta?.github_stars && meta.github_stars > 0 ? meta.github_stars : null;
+  const isLight =
+    LIGHTWEIGHT_SLUGS.has(slug) ||
+    lang === "go" ||
+    lang === "rust" ||
+    lang === "c";
+
+  // 1. Cost Efficiency
+  let cost = 88;
+  if (isSaas) {
+    if (pricing) {
+      const monthlyDefault = pricing.unitCostMonthly * pricing.defaultUnits;
+      // Scale inversely with monthly default team spend ($30/mo -> 58, $500+/mo -> 28)
+      cost = clamp(66 - Math.log10(Math.max(15, monthlyDefault)) * 13, 26, 62);
+    } else {
+      cost = 44;
+    }
+  } else {
+    cost = isLight ? 97 : dockerSpec ? 93 : 89;
+  }
+
+  // 2. Data Ownership & License Freedom
+  let privacy = 90;
+  if (isSaas) {
+    privacy = 42;
+  } else if (/MIT|APACHE|BSD|ISC|MPL/.test(lic)) {
+    privacy = 98;
+  } else if (/AGPL|GPL|LGPL/.test(lic)) {
+    privacy = 94;
+  } else if (/BSL|BUSL|SSPL|ELV2/.test(lic)) {
+    privacy = 76;
+  } else {
+    privacy = 92;
+  }
+
+  // 3. Setup & Ops Simplicity
+  let setup = 74;
+  if (isSaas) {
+    setup = 95;
+  } else if (isLight && dockerSpec) {
+    setup = 89;
+  } else if (isLight || dockerSpec) {
+    setup = 83;
+  } else if (lang === "java" || lang === "elixir" || slug === "gitlab" || slug === "keycloak") {
+    setup = 62;
+  } else {
+    setup = 73;
+  }
+
+  // 4. Customization & Code Extensibility
+  let custom = 88;
+  if (isSaas) {
+    custom = pricing && pricing.unitCostMonthly >= 80 ? 58 : 65;
+  } else if (/MIT|APACHE|BSD/.test(lic)) {
+    custom = 97;
+  } else if (/AGPL|GPL|MPL/.test(lic)) {
+    custom = 93;
+  } else {
+    custom = 90;
+  }
+
+  // 5. Ecosystem & Community Momentum
+  let eco = 80;
+  if (stars) {
+    // Log scale from 500 stars (~68) to 60,000+ stars (~98)
+    eco = clamp(32 + Math.log10(Math.max(200, stars)) * 13.8, 62, 98);
+  } else if (isSaas) {
+    eco = 92;
+  } else {
+    eco = 78;
+  }
+
+  return {
+    cost,
+    privacy,
+    setup,
+    custom,
+    eco,
+    stars,
+    lang: meta?.language || null,
+    license: meta?.license ? formatLicense(meta.license) : null,
+    pricing,
+    dockerSpec,
+    isLight,
+  };
+}
+
 function buildAxisScores(toolA: string, toolB: string, toolLinks: ToolLink[]): AxisScore[] {
-  const slugA = normalizeKey(toolA);
-  const slugB = normalizeKey(toolB);
   const saasA = isLikelySaas(toolA, toolLinks);
   const saasB = isLikelySaas(toolB, toolLinks);
+  const metaA = findToolMeta(toolA, toolLinks);
+  const metaB = findToolMeta(toolB, toolLinks);
 
-  const lightA = LIGHTWEIGHT_SLUGS.has(slugA) || Boolean(VERIFIED_DOCKER_SPECS[slugA]);
-  const lightB = LIGHTWEIGHT_SLUGS.has(slugB) || Boolean(VERIFIED_DOCKER_SPECS[slugB]);
+  const sA = computeToolScores(toolA, metaA, saasA);
+  const sB = computeToolScores(toolB, metaB, saasB);
 
-  const costA = saasA ? 44 : lightA ? 95 : 88;
-  const costB = saasB ? 42 : lightB ? 94 : 86;
+  const costReason = (() => {
+    if (!saasA && saasB && sB.pricing) {
+      return `${toolA} is $0 open-source software (self-hosts from ~$${sB.pricing.vpsCostHetzner}/mo on Hetzner), whereas ${toolB} (${sB.pricing.saasPricingTier}) averages $${sB.pricing.unitCostMonthly}/${sB.pricing.unitName.toLowerCase().replace(/s$/, "")}/mo.`;
+    }
+    if (saasA && !saasB && sA.pricing) {
+      return `${toolB} is $0 open-source software (self-hosts from ~$${sA.pricing.vpsCostHetzner}/mo on Hetzner), whereas ${toolA} (${sA.pricing.saasPricingTier}) averages $${sA.pricing.unitCostMonthly}/${sA.pricing.unitName.toLowerCase().replace(/s$/, "")}/mo.`;
+    }
+    if (!saasA && !saasB) {
+      return `Both ${toolA}${sA.lang ? ` (${sA.lang})` : ""} and ${toolB}${sB.lang ? ` (${sB.lang})` : ""} have $0 open-source licensing; ${sA.cost >= sB.cost ? toolA : toolB} has a lighter server RAM footprint.`;
+    }
+    return `${sA.cost >= sB.cost ? toolA : toolB} offers lower recurring infrastructure and licensing overhead at team scale.`;
+  })();
 
-  const privacyA = saasA ? 45 : 96;
-  const privacyB = saasB ? 45 : 94;
+  const privacyReason = (() => {
+    if (!saasA && saasB) {
+      return `${toolA} (${sA.license || "Open-Source"} license) runs 100% inside your own database and VPC, while ${toolB} stores data in vendor-managed multi-tenant cloud storage.`;
+    }
+    if (!saasA && !saasB) {
+      return `${toolA} uses ${sA.license || "open-source"} licensing and ${toolB} uses ${sB.license || "open-source"} licensing — both allow full self-hosted database sovereignty.`;
+    }
+    return `Self-hosted deployment keeps all customer records and telemetry under your direct jurisdiction.`;
+  })();
 
-  const setupA = saasA ? 94 : lightA ? 82 : 64;
-  const setupB = saasB ? 95 : lightB ? 80 : 62;
+  const setupReason = (() => {
+    if (!saasA && saasB) {
+      return `${toolB} offers instant cloud signup with zero server ops; ${toolA} deploys via Docker${sA.dockerSpec ? ` (${sA.dockerSpec.image})` : ""} in minutes while you manage volume backups.`;
+    }
+    return `${sA.setup >= sB.setup ? toolA : toolB} has a simpler container topology${sA.lang || sB.lang ? ` (${[sA.lang && `${toolA}: ${sA.lang}`, sB.lang && `${toolB}: ${sB.lang}`].filter(Boolean).join(" vs ")})` : ""} for faster day-1 Docker deployment.`;
+  })();
 
-  const customA = saasA ? 64 : 92;
-  const customB = saasB ? 66 : 90;
+  const customReason = (() => {
+    if (!saasA && saasB) {
+      return `${toolA} gives full source-code access${sA.license ? ` (${sA.license})` : ""}, direct SQL/API extensibility, and zero enterprise paywalls around SSO or webhooks.`;
+    }
+    return `Both provide open source code and APIs; ${sA.custom >= sB.custom ? toolA : toolB} carries fewer license or plugin restrictions.`;
+  })();
 
-  const ecoA = saasA ? 92 : 82;
-  const ecoB = saasB ? 94 : 80;
+  const ecoReason = (() => {
+    if (sA.stars && sB.stars) {
+      return `Verified GitHub adoption: ${toolA} has ${sA.stars.toLocaleString()} stars vs ${toolB} with ${sB.stars.toLocaleString()} stars.`;
+    }
+    if (sA.stars && saasB) {
+      return `${toolA} has ${sA.stars.toLocaleString()} verified GitHub stars and active community contributors, while ${toolB} has an established commercial integration marketplace.`;
+    }
+    if (sB.stars && saasA) {
+      return `${toolB} has ${sB.stars.toLocaleString()} verified GitHub stars and active community contributors, while ${toolA} has an established commercial integration marketplace.`;
+    }
+    return `Both tools maintain active production ecosystems, documentation, and integration pipelines.`;
+  })();
 
   return [
     {
       key: "cost",
       label: "Cost Efficiency",
       shortLabel: "Cost",
-      scoreA: costA,
-      scoreB: costB,
-      reason:
-        !saasA && saasB
-          ? `${toolA} eliminates per-seat SaaS renewals ($0 license + flat VPS hosting), while ${toolB} scales by seats/usage.`
-          : saasA && !saasB
-            ? `${toolB} eliminates per-seat SaaS renewals ($0 license + flat VPS hosting), while ${toolA} scales by seats/usage.`
-            : `Both ${toolA} and ${toolB} are open-source with $0 software licensing; total cost depends on VPS RAM footprint.`,
+      scoreA: sA.cost,
+      scoreB: sB.cost,
+      reason: costReason,
     },
     {
       key: "privacy",
-      label: "Data Ownership",
+      label: "Data & License Freedom",
       shortLabel: "Privacy",
-      scoreA: privacyA,
-      scoreB: privacyB,
-      reason:
-        !saasA && saasB
-          ? `${toolA} stores 100% of data in your own private database/VPC, whereas ${toolB} processes data on vendor-managed cloud infrastructure.`
-          : `Both tools support self-hosted deployments with full database control and GDPR-friendly residency.`,
+      scoreA: sA.privacy,
+      scoreB: sB.privacy,
+      reason: privacyReason,
     },
     {
       key: "setup",
       label: "Zero-Ops Setup",
       shortLabel: "Ease of Setup",
-      scoreA: setupA,
-      scoreB: setupB,
-      reason:
-        !saasA && saasB
-          ? `${toolB} requires zero server maintenance out of the box; ${toolA} deploys via Docker in minutes but you own backups and upgrades.`
-          : `${lightA && !lightB ? toolA : !lightA && lightB ? toolB : toolA} has a streamlined container footprint for faster initial deployment.`,
+      scoreA: sA.setup,
+      scoreB: sB.setup,
+      reason: setupReason,
     },
     {
       key: "custom",
       label: "Customization & API",
       shortLabel: "Flexibility",
-      scoreA: customA,
-      scoreB: customB,
-      reason:
-        !saasA && saasB
-          ? `${toolA} provides full source access, direct database queries, and unmetered APIs without enterprise tier gates.`
-          : `Both offer extensible open-source codebases, webhooks, and custom integration workflows.`,
+      scoreA: sA.custom,
+      scoreB: sB.custom,
+      reason: customReason,
     },
     {
       key: "ecosystem",
-      label: "Ecosystem & Maturity",
+      label: "Ecosystem & Adoption",
       shortLabel: "Ecosystem",
-      scoreA: ecoA,
-      scoreB: ecoB,
-      reason:
-        !saasA && saasB
-          ? `${toolB} benefits from a larger commercial marketplace and turnkey integrations, while ${toolA} has strong GitHub community momentum.`
-          : `Both projects maintain active open-source communities, Docker images, and production documentation.`,
+      scoreA: sA.eco,
+      scoreB: sB.eco,
+      reason: ecoReason,
     },
   ];
 }
@@ -181,6 +336,96 @@ export default function ComparisonRadarChart({
 
   const polyA = polygonPoints(axes.map((a) => a.scoreA));
   const polyB = polygonPoints(axes.map((a) => a.scoreB));
+
+  const metaA = useMemo(() => findToolMeta(toolA, toolLinks), [toolA, toolLinks]);
+  const metaB = useMemo(() => findToolMeta(toolB, toolLinks), [toolB, toolLinks]);
+  const saasA = useMemo(() => isLikelySaas(toolA, toolLinks), [toolA, toolLinks]);
+  const saasB = useMemo(() => isLikelySaas(toolB, toolLinks), [toolB, toolLinks]);
+  const pricingA = useMemo(() => findSaasPricing(toolA), [toolA]);
+  const pricingB = useMemo(() => findSaasPricing(toolB), [toolB]);
+  const specA = VERIFIED_DOCKER_SPECS[normalizeKey(metaA?.slug || toolA)];
+  const specB = VERIFIED_DOCKER_SPECS[normalizeKey(metaB?.slug || toolB)];
+
+  const specRows = [
+    {
+      label: "License & Source",
+      icon: Scale,
+      valA: saasA
+        ? "Proprietary SaaS"
+        : metaA?.license
+          ? `${formatLicense(metaA.license)} (Open Source)`
+          : "Open Source (OSS)",
+      valB: saasB
+        ? "Proprietary SaaS"
+        : metaB?.language || metaB?.license
+          ? `${metaB?.license ? formatLicense(metaB.license) : "Open Source"} (OSS)`
+          : "Open Source (OSS)",
+    },
+    {
+      label: "GitHub Community",
+      icon: Star,
+      valA:
+        metaA?.github_stars && metaA.github_stars > 0
+          ? `★ ${metaA.github_stars.toLocaleString()} stars`
+          : saasA
+            ? "Closed-source cloud"
+            : "Verified OSS Repo",
+      valB:
+        metaB?.github_stars && metaB.github_stars > 0
+          ? `★ ${metaB.github_stars.toLocaleString()} stars`
+          : saasB
+            ? "Closed-source cloud"
+            : "Verified OSS Repo",
+    },
+    {
+      label: "Runtime & Stack",
+      icon: Code2,
+      valA: metaA?.language
+        ? `${metaA.language}${specA ? ` · ${specA.image.split(":")[0]}` : ""}`
+        : saasA
+          ? "Managed Cloud Service"
+          : specA
+            ? `Docker (${specA.image.split(":")[0]})`
+            : "Docker / Self-Hosted",
+      valB: metaB?.language
+        ? `${metaB.language}${specB ? ` · ${specB.image.split(":")[0]}` : ""}`
+        : saasB
+          ? "Managed Cloud Service"
+          : specB
+            ? `Docker (${specB.image.split(":")[0]})`
+            : "Docker / Self-Hosted",
+    },
+    {
+      label: "Hosting & Data Control",
+      icon: Server,
+      valA: saasA
+        ? "Vendor Cloud (Multi-Tenant)"
+        : pricingB?.vpsSpec
+          ? `Self-Host (${pricingB.vpsSpec})`
+          : "100% Self-Hosted (Docker / VPS)",
+      valB: saasB
+        ? "Vendor Cloud (Multi-Tenant)"
+        : pricingA?.vpsSpec
+          ? `Self-Host (${pricingA.vpsSpec})`
+          : "100% Self-Hosted (Docker / VPS)",
+    },
+    {
+      label: "Baseline Pricing",
+      icon: DollarSign,
+      valA:
+        saasA && pricingA
+          ? `$${pricingA.unitCostMonthly}/${pricingA.unitName.toLowerCase().replace(/s$/, "")}/mo`
+          : saasA
+            ? "Per-seat / usage SaaS tiers"
+            : `$0 license (~$${pricingB?.vpsCostHetzner ?? 4.35}/mo VPS)`,
+      valB:
+        saasB && pricingB
+          ? `$${pricingB.unitCostMonthly}/${pricingB.unitName.toLowerCase().replace(/s$/, "")}/mo`
+          : saasB
+            ? "Per-seat / usage SaaS tiers"
+            : `$0 license (~$${pricingA?.vpsCostHetzner ?? 4.35}/mo VPS)`,
+    },
+  ];
 
   return (
     <section
@@ -382,6 +627,36 @@ export default function ComparisonRadarChart({
             );
           })}
         </div>
+      </div>
+
+      {/* Verified Side-by-Side Technical Spec Matrix */}
+      <div className="mt-6 overflow-x-auto rounded-2xl border border-white/10 bg-black/60">
+        <table className="w-full text-left text-xs">
+          <thead>
+            <tr className="border-b border-white/10 bg-white/[0.03] text-[11px] font-semibold uppercase tracking-wider text-white/50">
+              <th className="py-3 pl-4 pr-3">Technical Dimension</th>
+              <th className="py-3 px-3 text-cyan-300">{toolA}</th>
+              <th className="py-3 pl-3 pr-4 text-orange-300">{toolB}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {specRows.map((row) => {
+              const Icon = row.icon;
+              return (
+                <tr key={row.label} className="hover:bg-white/[0.02] transition-colors">
+                  <td className="py-3 pl-4 pr-3 font-medium text-white/75">
+                    <span className="inline-flex items-center gap-2">
+                      <Icon className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+                      <span>{row.label}</span>
+                    </span>
+                  </td>
+                  <td className="py-3 px-3 font-mono text-white/90">{row.valA}</td>
+                  <td className="py-3 pl-3 pr-4 font-mono text-white/90">{row.valB}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </section>
   );

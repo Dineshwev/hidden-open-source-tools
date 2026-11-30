@@ -3,9 +3,10 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Star, ExternalLink, ArrowRight, Bookmark } from "lucide-react";
+import { Star, ExternalLink, ArrowRight, Layers, Check, Code2, Scale } from "lucide-react";
 import { isToolSaved, toggleSaveTool } from "@/lib/saved-tools";
 import { getReplacedSaaS } from "@/lib/saas-replacements-map";
+import { formatLicense } from "@/lib/utils/license";
 import type { ScrapedTool } from "@/lib/types/scraped-tools.types";
 
 function stripMarkdown(text: string): string {
@@ -88,8 +89,6 @@ const ToolCard = React.memo(({ tool, onOpen }: ToolCardProps) => {
         <div className="flex items-start justify-between gap-3">
           <Link
             href={`/tools/${targetSlug}`}
-            target="_blank"
-            rel="noopener noreferrer"
             className="flex items-center gap-3 min-w-0 flex-1"
           >
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 p-1.5 transition-colors group-hover:border-cyan-400/30">
@@ -130,15 +129,25 @@ const ToolCard = React.memo(({ tool, onOpen }: ToolCardProps) => {
             <button
               type="button"
               onClick={handleToggleBookmark}
-              className={`flex h-6 w-6 items-center justify-center rounded-lg border transition ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition ${
                 isSaved
-                  ? "border-cyan-400/50 bg-cyan-400/20 text-cyan-300"
-                  : "border-white/10 bg-white/5 text-white/40 hover:border-white/25 hover:text-white"
+                  ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-200"
+                  : "border-white/15 bg-white/5 text-white/60 hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200"
               }`}
-              title={isSaved ? "Saved to stack (click to remove)" : "Save to my stack"}
-              aria-label={isSaved ? "Saved to stack" : "Save to my stack"}
+              title={isSaved ? "In your Docker Stack (click to remove)" : "Add to your multi-tool Docker Stack"}
+              aria-label={isSaved ? "In your Docker Stack" : "Add to Docker Stack"}
             >
-              <Bookmark className={`h-3 w-3 ${isSaved ? "fill-cyan-300" : ""}`} />
+              {isSaved ? (
+                <>
+                  <Check className="h-3 w-3 text-emerald-300" />
+                  <span>Stacked</span>
+                </>
+              ) : (
+                <>
+                  <Layers className="h-3 w-3 text-cyan-300" />
+                  <span>+ Stack</span>
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -151,15 +160,29 @@ const ToolCard = React.memo(({ tool, onOpen }: ToolCardProps) => {
           {stripMarkdown(tool.description ?? "") || "Curated open-source tool for modern workflows."}
         </p>
 
-        {replacedSaaS && (
-          <div className="mt-3">
-            <Link
-              href={`/alternatives/${replacedSaaS.slug}`}
-              className="inline-flex items-center gap-1 rounded-md border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 transition hover:border-emerald-400/40 hover:bg-emerald-400/15"
-            >
-              <span className="text-white/50">Replaces:</span>
-              <span className="font-semibold">{replacedSaaS.saas}</span>
-            </Link>
+        {(replacedSaaS || tool.language || tool.license) && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {replacedSaaS && (
+              <Link
+                href={`/alternatives/${replacedSaaS.slug}`}
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 transition hover:border-emerald-400/40 hover:bg-emerald-400/15"
+              >
+                <span className="text-white/50">Replaces:</span>
+                <span className="font-semibold">{replacedSaaS.saas}</span>
+              </Link>
+            )}
+            {tool.language && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-white/70">
+                <Code2 className="h-3 w-3 text-cyan-300" />
+                <span>{tool.language}</span>
+              </span>
+            )}
+            {tool.license && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-white/60">
+                <Scale className="h-3 w-3 text-white/40" />
+                <span>{formatLicense(tool.license)}</span>
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -181,11 +204,9 @@ const ToolCard = React.memo(({ tool, onOpen }: ToolCardProps) => {
             </button>
           )}
 
-          {/* Details Link (Opens in new tab) */}
+          {/* Details Link */}
           <Link
             href={`/tools/${targetSlug}`}
-            target="_blank"
-            rel="noopener noreferrer"
             className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2.5 py-1 font-medium text-cyan-200 transition-colors hover:bg-cyan-400/20 hover:text-cyan-100"
           >
             <span>Details</span>

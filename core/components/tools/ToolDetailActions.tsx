@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bookmark, Share2, Check } from "lucide-react";
+import { Layers, Share2, Check, Plus } from "lucide-react";
 import { isToolSaved, toggleSaveTool } from "@/lib/saved-tools";
 
 type ToolDetailActionsProps = {
@@ -67,22 +67,34 @@ export default function ToolDetailActions({
 
   return (
     <div className="flex items-center gap-2">
-      {/* Save to Stack Bookmark */}
+      {/* Save to Docker Stack */}
       <button
         type="button"
         onClick={handleToggleSave}
-        className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition-all ${
+        className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition-all ${
           saved
-            ? "border-cyan-400/40 bg-cyan-400/10 text-cyan-200 shadow-sm shadow-cyan-500/10"
-            : "border-white/20 bg-white/5 text-white/80 hover:border-white/30 hover:bg-white/10 hover:text-white"
+            ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-200 shadow-sm shadow-emerald-500/10"
+            : "border-cyan-400/35 bg-cyan-400/10 text-cyan-200 hover:border-cyan-400/60 hover:bg-cyan-400/20 hover:text-white"
         }`}
-        title={saved ? "Remove from your saved stack" : "Save to your personal stack"}
+        title={
+          saved
+            ? "In your Docker Stack Dock (click to remove)"
+            : "Add to your multi-tool Docker Compose Stack"
+        }
         aria-pressed={saved}
       >
-        <Bookmark
-          className={`h-4 w-4 ${saved ? "fill-cyan-300 text-cyan-300" : "text-white/60"}`}
-        />
-        <span className="hidden sm:inline">{saved ? "Saved in Stack" : "Save to Stack"}</span>
+        {saved ? (
+          <>
+            <Check className="h-4 w-4 text-emerald-300" />
+            <span>In My Stack</span>
+          </>
+        ) : (
+          <>
+            <Layers className="h-4 w-4 text-cyan-300" />
+            <Plus className="h-3.5 w-3.5 -ml-1 text-cyan-300" />
+            <span>Add to Stack</span>
+          </>
+        )}
       </button>
 
       {/* Share / Copy Link */}

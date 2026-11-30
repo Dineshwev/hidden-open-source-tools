@@ -35,6 +35,11 @@ type ToolLink = {
   name: string;
   slug: string;
   type: "tool" | "alternative";
+  github_stars?: number | null;
+  github_forks?: number | null;
+  license?: string | null;
+  language?: string | null;
+  github_last_commit?: string | null;
 };
 
 async function getComparisonBySlug(slug: string): Promise<Comparison | null> {
@@ -59,19 +64,34 @@ async function getToolLinks(toolA: string, toolB: string): Promise<ToolLink[]> {
     const links: ToolLink[] = [];
 
     // Helper for normalizing lookup keys
-    const normA = toolA.trim().toLowerCase();
-    const normB = toolB.trim().toLowerCase();
+    const normA = toolA.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const normB = toolB.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const compactA = normA.replace(/-/g, "");
+    const compactB = normB.replace(/-/g, "");
 
-    // 1. Fetch matching open_source_tools
+    // 1. Fetch matching open_source_tools with real verified metrics
     const { data: openTools } = await supabase
       .from("open_source_tools")
-      .select("slug, name")
-      .or(`slug.ilike.${normA},slug.ilike.${normB},name.ilike.${toolA},name.ilike.${toolB}`);
+      .select("slug, name, github_stars, github_forks, license, language, github_last_commit")
+      .or(
+        `slug.ilike.${normA},slug.ilike.${normB},slug.ilike.${compactA},slug.ilike.${compactB},name.ilike.${toolA.trim()},name.ilike.${toolB.trim()}`
+      );
 
     if (Array.isArray(openTools)) {
+      const seenSlugs = new Set<string>();
       for (const t of openTools) {
-        if (t?.slug && t?.name) {
-          links.push({ name: String(t.name), slug: String(t.slug), type: "tool" });
+        if (t?.slug && t?.name && !seenSlugs.has(String(t.slug))) {
+          seenSlugs.add(String(t.slug));
+          links.push({
+            name: String(t.name),
+            slug: String(t.slug),
+            type: "tool",
+            github_stars: typeof t.github_stars === "number" ? t.github_stars : null,
+            github_forks: typeof t.github_forks === "number" ? t.github_forks : null,
+            license: t.license ? String(t.license) : null,
+            language: t.language ? String(t.language) : null,
+            github_last_commit: t.github_last_commit ? String(t.github_last_commit) : null,
+          });
         }
       }
     }

@@ -4,6 +4,7 @@ export interface DockerSpec {
   volumes?: string[];
   environment?: Record<string, string>;
   notes?: string;
+  verified?: boolean;
 }
 
 export const VERIFIED_DOCKER_SPECS: Record<string, DockerSpec> = {
@@ -222,13 +223,92 @@ export const VERIFIED_DOCKER_SPECS: Record<string, DockerSpec> = {
   },
 };
 
+export const NON_CONTAINER_APP_SLUGS = new Set([
+  "kubernetes",
+  "k3s",
+  "terraform",
+  "opentofu",
+  "ansible",
+  "pulumi",
+  "helm",
+  "docker",
+  "podman",
+  "containerd",
+  "vagrant",
+  "packer",
+  "nixos",
+  "proxmox",
+  "talos",
+  "wireguard",
+  "tailscale",
+  "git",
+  "neovim",
+  "vim",
+  "zed",
+  "vscode",
+  "vscodium",
+  "alacritty",
+  "kitty",
+  "wezterm",
+  "tmux",
+  "zsh",
+  "fish",
+  "starship",
+  "ripgrep",
+  "fd",
+  "bat",
+  "eza",
+  "fzf",
+  "jq",
+  "yq",
+  "lazygit",
+  "lazydocker",
+  "htop",
+  "btop",
+  "ffmpeg",
+  "imagemagick",
+  "handbrake",
+  "krita",
+  "blender",
+  "godot",
+  "obs",
+  "obs-studio",
+  "keepassxc",
+  "bitwarden-cli",
+]);
+
+export function isNonContainerizedTool(
+  slug: string,
+  description?: string | null,
+  category?: string | null
+): boolean {
+  const normSlug = slug.toLowerCase().trim();
+  if (VERIFIED_DOCKER_SPECS[normSlug]) return false;
+  if (NON_CONTAINER_APP_SLUGS.has(normSlug)) return true;
+
+  const desc = (description || "").toLowerCase();
+  if (
+    /\b(?:cli tool|command-line tool|terminal emulator|text editor|code editor|desktop app|browser extension|react component|css framework|ui library|javascript library|python library|rust crate|go library|container orchestrator|operating system|hypervisor)\b/.test(
+      desc
+    ) &&
+    !desc.includes("docker-compose") &&
+    !desc.includes("docker run")
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Returns verified Docker spec for a given tool slug or generates a standard conservative fallback.
  */
 export function getDockerSpec(slug: string, repoOwner?: string | null): DockerSpec {
   const normSlug = slug.toLowerCase().trim();
   if (VERIFIED_DOCKER_SPECS[normSlug]) {
-    return VERIFIED_DOCKER_SPECS[normSlug];
+    return {
+      ...VERIFIED_DOCKER_SPECS[normSlug],
+      verified: true,
+    };
   }
 
   const fallbackImage = repoOwner
@@ -239,6 +319,7 @@ export function getDockerSpec(slug: string, repoOwner?: string | null): DockerSp
     image: fallbackImage,
     ports: ["8080:8080"],
     volumes: [`./${normSlug}-data:/data`],
-    notes: "Default Docker Compose configuration.",
+    notes: "Starter Docker template — verify the exact image tag and port in the repository README.",
+    verified: false,
   };
 }

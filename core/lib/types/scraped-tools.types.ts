@@ -13,6 +13,8 @@ export interface ScrapedTool {
   category: ToolCategory;
   raw_category?: string | null;
   github_stars?: number | null;
+  language?: string | null;
+  license?: string | null;
   source_site: string | null;
   status: ToolStatus;
   scraped_at: string;

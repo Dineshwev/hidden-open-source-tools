@@ -33,8 +33,8 @@ export async function generateMetadata({
 
   const siteUrl = getSiteUrl().replace(/\/$/, "");
   const canonicalUrl = `${siteUrl}/categories/${meta.slug}`;
-  const title = `Best Open-Source ${meta.label} (Free & Self-Hosted Directory)`;
-  const description = `${meta.description} Browse production-ready open-source alternatives with Docker compose templates and $0 monthly subscriptions.`;
+  const title = `Best Open-Source ${meta.label} (2026 Free & Self-Hosted Directory)`;
+  const description = `${meta.description} Compare GitHub stars, SPDX licenses, Docker Compose quickstarts, and $0 self-hosted SaaS replacements.`;
 
   return {
     title: { absolute: `${title} | The Cloud Rain` },

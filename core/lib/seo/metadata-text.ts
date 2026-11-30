@@ -1,7 +1,7 @@
-function removeStaleYearReferences(value: string): string {
+function normalizeYearReferences(value: string): string {
   return value
-    .replace(/\b(?:as of|in|for|during)\s+20\d{2}\b/gi, "")
-    .replace(/\b20\d{2}\b/g, "")
+    // Upgrade stale 2020-2025 year tags to 2026 while preserving 2026
+    .replace(/\b20(?:2[0-5])\b/g, "2026")
     .replace(/\s+([,.;:])/g, "$1")
     .replace(/([,;:])\s*([|–—-])/g, "$2")
     .replace(/\s{2,}/g, " ")
@@ -11,11 +11,11 @@ function removeStaleYearReferences(value: string): string {
 }
 
 export function cleanSeoTitle(value: unknown): string {
-  return removeStaleYearReferences(String(value ?? ""))
+  return normalizeYearReferences(String(value ?? ""))
     .replace(/\s+\|\s*The Cloud Rain\s*$/i, "")
     .trim();
 }
 
 export function cleanSeoDescription(value: unknown): string {
-  return removeStaleYearReferences(String(value ?? ""));
+  return normalizeYearReferences(String(value ?? ""));
 }
