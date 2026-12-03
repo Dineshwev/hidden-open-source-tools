@@ -1,0 +1,54 @@
+name: Scrape New Awesome Tools
+
+on:
+  schedule:
+    # Every Sunday at 02:00 UTC (runs before Monday's Refresh GitHub Stats)
+    - cron: "0 2 * * 0"
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Which list to scrape"
+        type: choice
+        options:
+          - all
+          - awesome-selfhosted
+          - free-for-dev
+          - awesome-cli-apps
+        default: all
+      dry_run:
+        description: "Preview count only without inserting"
+        type: boolean
+        default: false
+
+jobs:
+  scrape:
+    name: Scrape New Tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: core/package-lock.json
+
+      - name: Install dependencies
+        working-directory: core
+        run: npm ci
+
+      - name: Run scrape-awesome-lists
+        working-directory: core
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          ARGS="--source=${{ github.event.inputs.source || 'all' }}"
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          npx tsx scripts/scrape-awesome-lists.ts $ARGS
