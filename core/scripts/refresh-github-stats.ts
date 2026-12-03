@@ -1,23 +1,23 @@
 /**
  * refresh-github-stats.ts
  *
- * For every tool with status='approved' AND structured_content_status='success'
- * that has a GitHub repo URL, fetches from GitHub API:
+ * Refreshes GitHub stats for all tools in `open_source_tools`:
  *   - stargazers_count
  *   - forks_count
  *   - open_issues_count
- *   - pushed_at  (used as last commit date proxy)
+ *   - pushed_at (last commit date proxy)
  *   - license.spdx_id
  *   - archived
  *
- * Updates the tool row and sets github_checked_at = now().
- * Uses GITHUB_TOKEN env var (optional but strongly recommended).
- * 500ms inter-request delay. Skips on 404. Logs a final summary.
+ * If a tool's `github_url` is not set yet and `url` is a website homepage,
+ * this script automatically scans the homepage HTML to discover the
+ * `github.com/owner/repo` link and saves it into `github_url` for future runs.
  *
  * Run:
  *   npx tsx scripts/refresh-github-stats.ts
  *   npx tsx scripts/refresh-github-stats.ts --limit=50
  *   npx tsx scripts/refresh-github-stats.ts --slug="automatisch,n8n"
+ *   npx tsx scripts/refresh-github-stats.ts --approved-only
  */
 
 import { createClient } from "@supabase/supabase-js";
@@ -32,7 +32,36 @@ dotenv.config({ path: ".env.local" });
 
 const MAX_HTTP_ATTEMPTS = 4;
 const INITIAL_BACKOFF_MS = 2000;
-const DEFAULT_DELAY_MS = 500;
+const DEFAULT_DELAY_MS = 250;
+const HOMEPAGE_TIMEOUT_MS = 8000;
+
+const IGNORED_GH_OWNERS = new Set([
+  "features", "pricing", "enterprise", "login", "signup", "join", "topics",
+  "trending", "collections", "events", "sponsors", "about", "security",
+  "marketplace", "apps", "orgs", "users", "search", "settings", "notifications",
+  "pulls", "issues", "explore", "site", "customer-stories", "solutions",
+  "readme", "blog", "contact", "team", "codespaces", "copilot", "actions",
+  "packages", "mobile", "cli", "desktop", "new", "gist", "fluidicon.png",
+]);
+
+const IGNORED_GH_REPOS = new Set([
+  "issues", "pulls", "discussions", "wiki", "releases", "actions", "projects",
+  "security", "pulse", "graphs", "network", "stargazers", "watchers", "forks",
+  "sponsors", "packages", "settings", "repositories", "people", "teams",
+]);
+
+const IGNORED_FRAMEWORK_REPOS = new Set([
+  "facebook/docusaurus",
+  "squidfunk/mkdocs-material",
+  "vercel/next.js",
+  "withastro/astro",
+  "vuejs/vitepress",
+  "shuding/nextra",
+  "tailwindlabs/tailwindcss",
+  "fortawesome/font-awesome",
+  "mkdocs/mkdocs",
+  "gohugoio/hugo",
+]);
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -41,6 +70,7 @@ type ToolRow = {
   name: string;
   slug: string;
   url: string | null;
+  github_url: string | null;
 };
 
 type GitHubRepoData = {
@@ -94,6 +124,10 @@ function getSlugFilter(): string[] {
   return [...new Set(v.split(",").map((s) => s.trim().replace(/^["']|["']$/g, "").toLowerCase()).filter(Boolean))];
 }
 
+function isApprovedOnly(): boolean {
+  return process.argv.includes("--approved-only");
+}
+
 // ─── HTTP utilities ───────────────────────────────────────────────────────────
 
 function delay(ms: number) {
@@ -124,7 +158,6 @@ async function fetchWithRetry(
 
       if (res.ok) return { ok: true, status: res.status, body, headers: res.headers };
 
-      // Never retry 401 or 404 — caller handles 404 as skip
       if (res.status === 401 || res.status === 404) {
         const cause = `HTTP ${res.status}: ${body.slice(0, 200).trim()}`;
         console.error(`  ❌ [${label}] ${cause} (no retry)`);
@@ -164,10 +197,88 @@ function extractGitHubOwnerRepo(url: string | null): { owner: string; repo: stri
   if (!url) return null;
   try {
     const u = new URL(url);
-    if (!u.hostname.toLowerCase().replace(/^www\./, "").endsWith("github.com")) return null;
-    const parts = u.pathname.split("/").filter(Boolean);
-    if (parts.length < 2) return null;
-    return { owner: parts[0], repo: parts[1].replace(/\.git$/i, "") };
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+
+    // Handle github.com/owner/repo
+    if (host === "github.com") {
+      const parts = u.pathname.split("/").filter(Boolean);
+      if (parts.length < 2) return null;
+      const owner = parts[0];
+      const repo = parts[1].replace(/\.git$/i, "");
+      if (IGNORED_GH_OWNERS.has(owner.toLowerCase()) || IGNORED_GH_REPOS.has(repo.toLowerCase())) {
+        return null;
+      }
+      return { owner, repo };
+    }
+
+    // Handle <owner>.github.io/<repo>
+    if (host.endsWith(".github.io")) {
+      const owner = host.replace(/\.github\.io$/, "");
+      const parts = u.pathname.split("/").filter(Boolean);
+      if (owner && parts.length >= 1) {
+        return { owner, repo: parts[0] };
+      }
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function discoverGitHubFromHomepage(
+  homepageUrl: string,
+  toolName: string,
+  toolSlug: string
+): Promise<{ owner: string; repo: string } | null> {
+  try {
+    const res = await fetch(homepageUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; CloudRainBot/1.0)",
+        Accept: "text/html,application/xhtml+xml",
+      },
+      redirect: "follow",
+      signal: AbortSignal.timeout(HOMEPAGE_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+
+    const html = await res.text();
+    const regex = /https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/gi;
+    const seen = new Map<string, { owner: string; repo: string; score: number }>();
+
+    const normSlug = toolSlug.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const normName = toolName.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(html)) !== null) {
+      const owner = match[1];
+      const repo = match[2].replace(/\.git$/i, "");
+      const key = `${owner.toLowerCase()}/${repo.toLowerCase()}`;
+
+      if (IGNORED_GH_OWNERS.has(owner.toLowerCase())) continue;
+      if (IGNORED_GH_REPOS.has(repo.toLowerCase())) continue;
+      if (IGNORED_FRAMEWORK_REPOS.has(key)) continue;
+      if (/\.(png|jpg|jpeg|svg|gif|webp|ico|css|js)$/i.test(repo)) continue;
+
+      let score = 1;
+      const normOwner = owner.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const normRepo = repo.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+      if (normRepo === normSlug || normRepo === normName) score += 10;
+      else if (normOwner === normSlug || normOwner === normName) score += 8;
+      else if (normRepo.includes(normSlug) || normSlug.includes(normRepo)) score += 5;
+      else if (normOwner.includes(normSlug) || normSlug.includes(normOwner)) score += 3;
+
+      const existing = seen.get(key);
+      if (!existing || score > existing.score) {
+        seen.set(key, { owner, repo, score });
+      }
+    }
+
+    if (seen.size === 0) return null;
+
+    const best = [...seen.values()].sort((a, b) => b.score - a.score)[0];
+    return { owner: best.owner, repo: best.repo };
   } catch {
     return null;
   }
@@ -220,30 +331,35 @@ async function main() {
 
   const limit = getLimit();
   const slugFilter = getSlugFilter();
+  const approvedOnly = isApprovedOnly();
 
   console.log("🔍 Fetching tools to refresh...");
 
   const allTools = await fetchAllSupabaseRows<ToolRow>(() => {
-  let q = supabase
-    .from("open_source_tools")
-    .select("id, name, slug, url, github_url")
-    .or("github_url.ilike.%github.com%,url.ilike.%github.com%")
-    .order("id", { ascending: true });
+    let q = supabase
+      .from("open_source_tools")
+      .select("id, name, slug, url, github_url")
+      .order("id", { ascending: true });
 
-  if (slugFilter.length > 0) {
-    return q.in("slug", slugFilter);
-  }
+    if (slugFilter.length > 0) {
+      return q.in("slug", slugFilter);
+    }
 
-  return q
-    .eq("status", "approved")
-    .eq("structured_content_status", "success");
-});
+    if (approvedOnly) {
+      return q
+        .eq("status", "approved")
+        .eq("structured_content_status", "success");
+    }
+
+    return q;
+  });
 
   const tools = limit !== null ? allTools.slice(0, limit) : allTools;
 
   console.log(
     `✅ ${allTools.length} tools found; processing ${tools.length}` +
     (limit !== null ? ` (--limit=${limit})` : "") +
+    (approvedOnly ? " (--approved-only)" : "") +
     "\n"
   );
 
@@ -253,14 +369,27 @@ async function main() {
     const tool = tools[i];
     const label = `[${i + 1}/${tools.length}] ${tool.name} (${tool.slug})`;
 
-    const ref = extractGitHubOwnerRepo(tool.github_url || tool.url);
+    let ref = extractGitHubOwnerRepo(tool.github_url || tool.url);
+    let discoveredNewGitHubUrl = false;
+
+    if (!ref && tool.url) {
+      ref = await discoverGitHubFromHomepage(tool.url, tool.name, tool.slug);
+      if (ref) {
+        discoveredNewGitHubUrl = true;
+      }
+    }
+
     if (!ref) {
-      console.warn(`${label} — ⊘ Skipped: could not parse GitHub URL`);
-      results.push({ status: "skipped", slug: tool.slug, reason: "invalid GitHub URL" });
+      console.warn(`${label} — ⊘ Skipped: no GitHub repo found`);
+      results.push({ status: "skipped", slug: tool.slug, reason: "no GitHub repo found" });
       continue;
     }
 
-    console.log(`${label} — fetching ${ref.owner}/${ref.repo}...`);
+    console.log(
+      `${label} — fetching ${ref.owner}/${ref.repo}` +
+      (discoveredNewGitHubUrl ? " (discovered from homepage)" : "") +
+      "..."
+    );
 
     const { data, status } = await fetchGitHubRepo(ref.owner, ref.repo, githubToken);
 
@@ -282,6 +411,7 @@ async function main() {
     const licenseValue = normalizeLicense(data.license?.spdx_id ?? data.license?.name ?? null);
 
     const updatePayload: Record<string, unknown> = {
+      github_url: `https://github.com/${ref.owner}/${ref.repo}`,
       github_stars: data.stargazers_count,
       github_forks: data.forks_count,
       github_open_issues: data.open_issues_count,
@@ -341,7 +471,7 @@ async function main() {
     }
     console.log("\n⊘ Skipped reasons:");
     for (const [reason, slugs] of grouped) {
-      console.log(`  • ${reason}: ${slugs.join(", ")}`);
+      console.log(`  • ${reason} (${slugs.length})`);
     }
   }
 
@@ -355,7 +485,7 @@ async function main() {
     }
     console.log("\n❌ Failed reasons:");
     for (const [reason, slugs] of grouped) {
-      console.log(`  • ${reason}: ${slugs.join(", ")}`);
+      console.log(`  • ${reason} (${slugs.length})`);
     }
   }
 
