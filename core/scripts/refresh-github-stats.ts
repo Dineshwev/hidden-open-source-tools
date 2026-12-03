@@ -224,20 +224,20 @@ async function main() {
   console.log("🔍 Fetching tools to refresh...");
 
   const allTools = await fetchAllSupabaseRows<ToolRow>(() => {
-    let q = supabase
-      .from("open_source_tools")
-      .select("id, name, slug, url")
-      .ilike("url", "%github.com%")
-      .order("id", { ascending: true });
+  let q = supabase
+    .from("open_source_tools")
+    .select("id, name, slug, url, github_url")
+    .or("github_url.ilike.%github.com%,url.ilike.%github.com%")
+    .order("id", { ascending: true });
 
-    if (slugFilter.length > 0) {
-      return q.in("slug", slugFilter);
-    }
+  if (slugFilter.length > 0) {
+    return q.in("slug", slugFilter);
+  }
 
-    return q
-      .eq("status", "approved")
-      .eq("structured_content_status", "success");
-  });
+  return q
+    .eq("status", "approved")
+    .eq("structured_content_status", "success");
+});
 
   const tools = limit !== null ? allTools.slice(0, limit) : allTools;
 
@@ -253,7 +253,7 @@ async function main() {
     const tool = tools[i];
     const label = `[${i + 1}/${tools.length}] ${tool.name} (${tool.slug})`;
 
-    const ref = extractGitHubOwnerRepo(tool.url);
+    const ref = extractGitHubOwnerRepo(tool.github_url || tool.url);
     if (!ref) {
       console.warn(`${label} — ⊘ Skipped: could not parse GitHub URL`);
       results.push({ status: "skipped", slug: tool.slug, reason: "invalid GitHub URL" });
