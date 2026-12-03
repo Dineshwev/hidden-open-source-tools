@@ -30,7 +30,8 @@ dotenv.config({ path: ".env.local" });
 
 // ─── Config & Constants ───────────────────────────────────────────────────────
 
-const README_MAX_CHARS = 6000;
+const README_MAX_CHARS = 4500;
+const WEBSITE_CONTENT_MAX_CHARS = 5000;
 const MAX_HTTP_ATTEMPTS = 4;
 const INITIAL_BACKOFF_MS = 2000;
 
@@ -43,6 +44,7 @@ type Tool = {
   description: string;
   category: string;
   url: string;
+  github_url?: string | null;
   github_stars: number | null;
   language: string | null;
   license: string | null;
@@ -148,10 +150,10 @@ function getDelayMs(): number {
     if (Number.isFinite(parsed) && parsed >= 0) return parsed;
   }
 
-  const envVal = Number.parseInt(process.env.GROQ_DELAY_MS ?? "3000", 10);
+  const envVal = Number.parseInt(process.env.GROQ_DELAY_MS ?? "30000", 10);
   if (Number.isFinite(envVal) && envVal >= 0) return envVal;
 
-  return 3000;
+  return 30000;
 }
 
 function getLimit(): number | null {
@@ -278,8 +280,8 @@ async function fetchWithRetry(
         };
       }
 
-      // Do NOT retry on 401 Unauthorized or 404 Not Found
-      if (res.status === 401 || res.status === 404) {
+      // Do NOT retry on 401 Unauthorized, 404 Not Found, or 413 Payload Too Large
+      if (res.status === 401 || res.status === 404 || res.status === 413) {
         const snippet = bodyText.slice(0, 300).trim();
         lastErrorMsg = `HTTP ${res.status} ${res.statusText}${snippet ? `: ${snippet}` : ""}`;
         console.error(`  ❌ [${contextName}] ${lastErrorMsg} (no retry on ${res.status})`);
@@ -393,6 +395,7 @@ function extractGithubOwnerRepo(url: string): { owner: string; repo: string } | 
 }
 
 function findGithubUrl(tool: Tool): string | null {
+  if (tool.github_url?.includes("github.com")) return tool.github_url;
   if (tool.url?.includes("github.com")) return tool.url;
   const match = (tool.description || "").match(
     /https:\/\/github\.com\/[a-zA-Z0-9\-_.]+\/[a-zA-Z0-9\-_.]+/
@@ -541,7 +544,7 @@ async function generateWithGroq(prompt: string, toolName: string): Promise<{ tex
   }
 
   const model = getGroqModel();
-  const res = await fetchWithRetry(
+  const callGroq = (content: string) => fetchWithRetry(
     "https://api.groq.com/openai/v1/chat/completions",
     {
       method: "POST",
@@ -551,7 +554,7 @@ async function generateWithGroq(prompt: string, toolName: string): Promise<{ tex
       },
       body: JSON.stringify({
         model,
-        messages: [{ role: "user", content: prompt }],
+        messages: [{ role: "user", content }],
         temperature: 0.3,
         max_tokens: 2048,
         response_format: { type: "json_object" },
@@ -559,6 +562,15 @@ async function generateWithGroq(prompt: string, toolName: string): Promise<{ tex
     },
     `Groq API (${toolName})`
   );
+
+  let res = await callGroq(prompt);
+  if (!res.ok && res.status === 413) {
+    console.warn(`  ⚠️ [Groq API (${toolName})] HTTP 413 — trimming prompt and retrying once...`);
+    const tailLen = Math.min(3500, Math.floor(prompt.length * 0.35));
+    const headLen = Math.max(1000, Math.floor(prompt.length * 0.65) - tailLen);
+    const trimmed = prompt.slice(0, headLen) + "\n...[truncated for token limit]...\n" + prompt.slice(-tailLen);
+    res = await callGroq(trimmed);
+  }
 
   if (!res.ok) {
     return { text: null, errorReason: res.errorCause || `Groq HTTP ${res.status}` };
@@ -752,10 +764,10 @@ ${activityContext}
 - Archived Flag: ${stats ? (stats.archived ? "true (ARCHIVED PROJECT)" : "false (active)") : "unknown"}
 
 README excerpt:
-${readme ?? "Not available"}
+${readme ? readme.slice(0, README_MAX_CHARS) : "Not available"}
 
 Official website content:
-${websiteContent || "Not available"}
+${websiteContent ? websiteContent.slice(0, WEBSITE_CONTENT_MAX_CHARS) : "Not available"}
 
 ${WEBSITE_ENROUNDMENT_GROUNDING_RULES_TEXT()}
 
@@ -1013,7 +1025,7 @@ async function main() {
   const fetchedTools = await fetchAllSupabaseRows<Tool>(() => {
     let query = supabase
       .from("open_source_tools")
-      .select("id, name, slug, description, category, url, github_stars, language, license, pricing_info, key_features, integrations, enrichment_completed_at, structured_content_status")
+      .select("id, name, slug, description, category, url, github_url, github_stars, language, license, pricing_info, key_features, integrations, enrichment_completed_at, structured_content_status")
       .or("status.eq.approved,status.eq.APPROVED")
       .order("created_at", { ascending: true })
       .order("id", { ascending: true });
