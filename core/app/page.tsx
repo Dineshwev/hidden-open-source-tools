@@ -1,6 +1,7 @@
 import { getSiteUrl } from "@/lib/site-url";
 import { getApprovedSuccessToolCount } from "@/lib/tool-count";
 import { getAdmin } from "@/lib/backend_lib/supabase-server";
+import { isValidSlug } from "@/lib/seo/metadata-text";
 import type { Metadata } from "next";
 import HomeDesktopLanding, { type Tool } from "@/components/home/HomeDesktopLanding";
 
@@ -9,8 +10,8 @@ export const revalidate = 3600;
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getSiteUrl();
   const toolCount = await getApprovedSuccessToolCount();
-  const title = `Best Open-Source SaaS Alternatives & Self-Hosted Tools (2026) | The Cloud Rain`;
-  const description = `Replace Notion, Jira, Firebase, Datadog & 85+ SaaS tools with ${toolCount}+ verified open-source alternatives. Compare GitHub stars, Docker Compose configs, VPS sizing & cost savings.`;
+  const title = `Best Open-Source SaaS Alternatives (2026) | The Cloud Rain`;
+  const description = `Replace Notion, Jira, Firebase & 85+ SaaS apps with ${toolCount}+ open-source alternatives. Compare GitHub stars, Docker setups & self-hosted savings.`;
 
   return {
     title: { absolute: title },
@@ -65,7 +66,7 @@ export default async function HomePage() {
 
   const { data: initialToolsData } = await supabase
     .from("open_source_tools")
-    .select("id, name, slug, description, category, url, logo_url, github_stars")
+    .select("id, name, slug, description, category, url, logo_url, github_stars, license, pricing_info")
     .eq("status", "approved")
     .in("slug", FEATURED_SLUGS)
     .order("github_stars", { ascending: false, nullsFirst: false })
@@ -75,7 +76,7 @@ export default async function HomePage() {
   if (rawList.length < 18) {
     const { data: fallbackTools } = await supabase
       .from("open_source_tools")
-      .select("id, name, slug, description, category, url, logo_url, github_stars")
+      .select("id, name, slug, description, category, url, logo_url, github_stars, license, pricing_info")
       .eq("status", "approved")
       .order("github_stars", { ascending: false, nullsFirst: false })
       .limit(24);
@@ -90,16 +91,20 @@ export default async function HomePage() {
     }
   }
 
-  const initialTools: Tool[] = rawList.map((t) => ({
-    id: String(t.id ?? ""),
-    name: String(t.name ?? ""),
-    slug: String(t.slug ?? ""),
-    description: String(t.description ?? ""),
-    category: String(t.category ?? ""),
-    url: String(t.url ?? ""),
-    logo_url: t.logo_url ? String(t.logo_url) : null,
-    github_stars: typeof t.github_stars === "number" ? t.github_stars : null,
-  }));
+  const initialTools: Tool[] = rawList
+    .filter((t) => isValidSlug(t.slug))
+    .map((t) => ({
+      id: String(t.id ?? ""),
+      name: String(t.name ?? ""),
+      slug: String(t.slug ?? ""),
+      description: String(t.description ?? ""),
+      category: String(t.category ?? ""),
+      url: String(t.url ?? ""),
+      logo_url: t.logo_url ? String(t.logo_url) : null,
+      github_stars: typeof t.github_stars === "number" ? t.github_stars : null,
+      license: (t as any).license ? String((t as any).license) : null,
+      pricing_info: (t as any).pricing_info ? String((t as any).pricing_info) : null,
+    }));
 
   const faqSchema = {
     "@context": "https://schema.org",

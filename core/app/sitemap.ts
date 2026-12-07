@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getAdmin } from "@/lib/backend_lib/supabase-server";
 import { getIndustryPagePath } from "@/lib/industry-url";
+import { isValidSlug } from "@/lib/seo/metadata-text";
 import { getSiteUrl } from "@/lib/site-url";
 import { dedupeToolRowsBySlug } from "@/lib/tool-records";
 import { getAllCategorySlugs } from "@/lib/categories";
@@ -164,6 +165,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (allTools.length > 0) {
       toolEntries = dedupeToolRowsBySlug(allTools)
         .filter((tool: any) => {
+          if (!isValidSlug(tool?.slug)) return false;
           const aiLen = typeof tool.ai_content === "string" ? tool.ai_content.trim().length : 0;
           const descLen = typeof tool.description === "string" ? tool.description.trim().length : 0;
           return (
@@ -203,12 +205,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .or("status.eq.published,status.eq.approved");
 
     if (comparisons) {
-      comparisonEntries = comparisons.map((row: any) => ({
-        url: `${siteUrl}/vs/${row.slug}`,
-        lastModified: new Date(row.verified_regenerated_at || row.created_at || Date.now()),
-        changeFrequency: "weekly",
-        priority: 0.85
-      }));
+      comparisonEntries = comparisons
+        .filter((row: any) => isValidSlug(row?.slug))
+        .map((row: any) => ({
+          url: `${siteUrl}/vs/${row.slug}`,
+          lastModified: new Date(row.verified_regenerated_at || row.created_at || Date.now()),
+          changeFrequency: "weekly",
+          priority: 0.85
+        }));
     }
 
     const { data: altsData } = await supabase
@@ -217,7 +221,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .or("status.eq.approved,status.eq.published");
 
     if (altsData) {
-      altEntries = altsData.map((row: any) => ({
+      altEntries = altsData
+        .filter((row: any) => isValidSlug(row?.saas_slug))
+        .map((row: any) => ({
         url: `${siteUrl}/alternatives/${row.saas_slug}`,
         lastModified: new Date(row.verified_regenerated_at || row.created_at || Date.now()),
         changeFrequency: "weekly",

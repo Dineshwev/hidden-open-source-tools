@@ -6,6 +6,8 @@ import { ArrowRight, Star, Zap, Search, ShieldCheck, DollarSign, Cpu, ChevronDow
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { getReplacedSaaS } from "@/lib/saas-replacements-map";
+import { PRICING_TIER_META, resolveToolPricingTier } from "@/lib/tool-pricing-tier";
+import { getToolLogoSrc } from "@/lib/tool-visuals";
 import { BEST_TOOL_GUIDES } from "@/lib/best-guides";
 import { isToolSaved, toggleSaveTool } from "@/lib/saved-tools";
 
@@ -334,6 +336,8 @@ export type Tool = {
   url: string;
   logo_url: string | null;
   github_stars: number | null;
+  license?: string | null;
+  pricing_info?: string | null;
 };
 
 function stripMarkdown(text: string): string {
@@ -347,27 +351,6 @@ function stripMarkdown(text: string): string {
 
 function ToolCard({ tool }: { tool: Tool }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
-
-  useEffect(() => {
-    setIsSaved(isToolSaved(tool.slug));
-    const handleSavedChange = () => {
-      setIsSaved(isToolSaved(tool.slug));
-    };
-    window.addEventListener("cloudrain:saved-change", handleSavedChange);
-    return () => window.removeEventListener("cloudrain:saved-change", handleSavedChange);
-  }, [tool.slug]);
-
-  const handleToggleStack = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const next = toggleSaveTool(tool.slug, {
-      name: tool.name,
-      url: tool.url,
-      category: tool.category,
-    });
-    setIsSaved(next);
-  };
 
   const domain = (() => {
     try {
@@ -377,22 +360,32 @@ function ToolCard({ tool }: { tool: Tool }) {
     }
   })();
 
-  const faviconUrl = !imgFailed && domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128` : null;
+  const logoSrc = !imgFailed ? getToolLogoSrc(tool.url, tool.logo_url) : null;
   const replacedSaaS = getReplacedSaaS(tool.slug, tool.category);
+  const pricingBadge =
+    PRICING_TIER_META[
+      resolveToolPricingTier({
+        pricing_info: tool.pricing_info,
+        description: tool.description,
+        license: tool.license,
+      })
+    ];
 
   return (
     <Link
       href={`/tools/${tool.slug}`}
+      target="_blank"
+      rel="noopener noreferrer"
       className="group relative flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.02] p-5 transition-all duration-200 hover:-translate-y-1 hover:border-cyan-400/30 hover:bg-white/[0.05] hover:shadow-lg hover:shadow-cyan-500/5"
     >
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 p-1.5 transition-colors group-hover:border-cyan-400/30">
-              {faviconUrl ? (
+              {logoSrc ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={faviconUrl}
+                  src={logoSrc}
                   alt={tool.name}
                   onError={() => setImgFailed(true)}
                   className="h-full w-full rounded-lg object-contain"
@@ -425,28 +418,12 @@ function ToolCard({ tool }: { tool: Tool }) {
                 </span>
               </div>
             )}
-            <button
-              type="button"
-              onClick={handleToggleStack}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
-                isSaved
-                  ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-200"
-                  : "border-white/15 bg-white/5 text-white/60 hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200"
-              }`}
-              title={isSaved ? "In your Docker Stack (click to remove)" : "Add to your multi-tool Docker Stack"}
+            <span
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${pricingBadge.className}`}
+              title={pricingBadge.title}
             >
-              {isSaved ? (
-                <>
-                  <Check className="h-3 w-3 text-emerald-300" />
-                  <span>Stacked</span>
-                </>
-              ) : (
-                <>
-                  <Layers className="h-3 w-3 text-cyan-300" />
-                  <span>+ Stack</span>
-                </>
-              )}
-            </button>
+              {pricingBadge.label}
+            </span>
           </div>
         </div>
 

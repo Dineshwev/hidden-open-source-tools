@@ -4,6 +4,30 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import { ArrowRight, Calculator, Check, Search, ShieldCheck } from "lucide-react";
 import { VERIFIED_SAAS_PRICING } from "@/lib/pricing-data";
+import { getSaasLogoSrc } from "@/lib/tool-visuals";
+
+function SaasLogo({ slug, name, pricingUrl }: { slug: string; name: string; pricingUrl?: string }) {
+  const [failed, setFailed] = useState(false);
+  const src = !failed ? getSaasLogoSrc(slug, pricingUrl) : null;
+  return (
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 p-1.5">
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt={`${name} logo`}
+          width={24}
+          height={24}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="h-6 w-6 rounded object-contain"
+        />
+      ) : (
+        <span className="text-xs font-bold text-cyan-200">{name.slice(0, 2).toUpperCase()}</span>
+      )}
+    </div>
+  );
+}
 
 type Alternative = {
   id: string;
@@ -210,7 +234,8 @@ export default function AlternativesListingClient({ alternatives }: Alternatives
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredAndSorted.map((alt) => {
-            const hasCalculator = Boolean(VERIFIED_SAAS_PRICING[alt.saas_slug.toLowerCase()]);
+            const pricingModel = VERIFIED_SAAS_PRICING[alt.saas_slug.toLowerCase()];
+            const hasCalculator = Boolean(pricingModel);
 
             return (
               <Link
@@ -219,11 +244,18 @@ export default function AlternativesListingClient({ alternatives }: Alternatives
                 className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.03] to-white/[0.01] p-5 transition hover:border-cyan-400/40 hover:bg-white/[0.05] hover:shadow-lg hover:shadow-cyan-500/5"
               >
                 <div>
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold text-white group-hover:text-cyan-300 transition-colors">
-                      {alt.saas_name}
-                    </h3>
-                    <span className="text-xs text-cyan-300/80 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <SaasLogo
+                        slug={alt.saas_slug}
+                        name={alt.saas_name}
+                        pricingUrl={pricingModel?.saasPricingUrl}
+                      />
+                      <h3 className="truncate font-semibold text-white group-hover:text-cyan-300 transition-colors">
+                        {alt.saas_name}
+                      </h3>
+                    </div>
+                    <span className="shrink-0 text-xs text-cyan-300/80 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
                       <span>View</span>
                       <ArrowRight className="h-3 w-3" />
                     </span>

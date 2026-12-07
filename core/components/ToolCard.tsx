@@ -6,6 +6,9 @@ import Link from "next/link";
 import { Star, ExternalLink, ArrowRight, Layers, Check, Code2, Scale } from "lucide-react";
 import { isToolSaved, toggleSaveTool } from "@/lib/saved-tools";
 import { getReplacedSaaS } from "@/lib/saas-replacements-map";
+import { isValidSlug } from "@/lib/seo/metadata-text";
+import { PRICING_TIER_META, resolveToolPricingTier } from "@/lib/tool-pricing-tier";
+import { getToolLogoSrc } from "@/lib/tool-visuals";
 import { formatLicense } from "@/lib/utils/license";
 import type { ScrapedTool } from "@/lib/types/scraped-tools.types";
 
@@ -44,11 +47,24 @@ const ToolCard = React.memo(({ tool, onOpen }: ToolCardProps) => {
   const [imgFailed, setImgFailed] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const domain = getDomain(tool.webpage_url || "");
+  const logoSrc = getToolLogoSrc(tool.webpage_url, tool.logo_url);
   const firstLetter = (tool.title || "?")[0]?.toUpperCase() || "?";
   const displayCategory = tool.raw_category || (tool.category === "other" ? "Developer Tool" : tool.category);
   const starsLabel = formatStars(tool.github_stars);
-  const targetSlug = tool.slug || tool.id;
+  const validToolSlug = isValidSlug(tool.slug)
+    ? tool.slug.trim()
+    : isValidSlug(tool.id)
+    ? tool.id.trim()
+    : null;
+  const targetSlug = validToolSlug || "";
+  const detailHref = validToolSlug ? `/tools/${validToolSlug}` : (tool.webpage_url || "/free-tools");
   const replacedSaaS = getReplacedSaaS(targetSlug, displayCategory);
+  const pricingTier = resolveToolPricingTier({
+    pricing_info: tool.pricing_info,
+    description: tool.description,
+    license: tool.license,
+  });
+  const pricingBadge = PRICING_TIER_META[pricingTier];
 
   useEffect(() => {
     setIsSaved(isToolSaved(targetSlug));
@@ -88,13 +104,15 @@ const ToolCard = React.memo(({ tool, onOpen }: ToolCardProps) => {
         {/* Top Header: Logo, Name, Category & Stars (Opens in new tab) */}
         <div className="flex items-start justify-between gap-3">
           <Link
-            href={`/tools/${targetSlug}`}
+            href={detailHref}
+            target="_blank"
+            rel="noopener noreferrer"
             className="flex items-center gap-3 min-w-0 flex-1"
           >
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 p-1.5 transition-colors group-hover:border-cyan-400/30">
-              {!imgFailed && domain ? (
+              {!imgFailed && logoSrc ? (
                 <Image
-                  src={`https://www.google.com/s2/favicons?domain=${domain}&sz=128`}
+                  src={logoSrc}
                   alt={tool.title}
                   width={36}
                   height={36}
@@ -126,29 +144,12 @@ const ToolCard = React.memo(({ tool, onOpen }: ToolCardProps) => {
                 <span>{starsLabel}</span>
               </div>
             )}
-            <button
-              type="button"
-              onClick={handleToggleBookmark}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition ${
-                isSaved
-                  ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-200"
-                  : "border-white/15 bg-white/5 text-white/60 hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200"
-              }`}
-              title={isSaved ? "In your Docker Stack (click to remove)" : "Add to your multi-tool Docker Stack"}
-              aria-label={isSaved ? "In your Docker Stack" : "Add to Docker Stack"}
+            <span
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${pricingBadge.className}`}
+              title={pricingBadge.title}
             >
-              {isSaved ? (
-                <>
-                  <Check className="h-3 w-3 text-emerald-300" />
-                  <span>Stacked</span>
-                </>
-              ) : (
-                <>
-                  <Layers className="h-3 w-3 text-cyan-300" />
-                  <span>+ Stack</span>
-                </>
-              )}
-            </button>
+              {pricingBadge.label}
+            </span>
           </div>
         </div>
 
@@ -191,7 +192,21 @@ const ToolCard = React.memo(({ tool, onOpen }: ToolCardProps) => {
       <div className="mt-5 flex items-center justify-between border-t border-white/5 pt-3 text-xs text-white/45">
         <span className="truncate max-w-[140px] text-white/40">{domain || "open-source"}</span>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleToggleBookmark}
+            className={`inline-flex items-center justify-center rounded-lg border p-1.5 transition ${
+              isSaved
+                ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-300"
+                : "border-white/10 bg-white/5 text-white/45 hover:border-cyan-400/40 hover:text-cyan-200"
+            }`}
+            title={isSaved ? "Saved in Docker Stack (click to remove)" : "Save to Docker Stack"}
+            aria-label={isSaved ? "Saved in Docker Stack" : "Save to Docker Stack"}
+          >
+            {isSaved ? <Check className="h-3 w-3" /> : <Layers className="h-3 w-3" />}
+          </button>
+
           {tool.webpage_url && (
             <button
               type="button"
@@ -206,7 +221,9 @@ const ToolCard = React.memo(({ tool, onOpen }: ToolCardProps) => {
 
           {/* Details Link */}
           <Link
-            href={`/tools/${targetSlug}`}
+            href={detailHref}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2.5 py-1 font-medium text-cyan-200 transition-colors hover:bg-cyan-400/20 hover:text-cyan-100"
           >
             <span>Details</span>

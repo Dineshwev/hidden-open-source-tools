@@ -65,7 +65,7 @@ function StatCard({ label, value, icon: Icon, suffix, color, index }: StatCardPr
         animate={{ scale: [1, 1.05, 1] }}
         transition={{ duration: 1.5, repeat: Infinity, repeatType: 'reverse' }}
       >
-        {displayValue.toLocaleString()}
+        {displayValue.toLocaleString("en-US")}
         <span className="text-lg font-normal text-white/60">{suffix}</span>
       </motion.div>
       <p className="mt-3 text-sm uppercase tracking-[0.25em] text-white/50">{label}</p>

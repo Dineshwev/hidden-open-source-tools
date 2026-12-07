@@ -9,7 +9,33 @@ type Comparison = {
   tool_a: string;
   tool_b: string;
   created_at: string;
+  logo_a?: string | null;
+  logo_b?: string | null;
 };
+
+function MiniLogo({ src, name }: { src?: string | null; name: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 p-1">
+      {!failed && src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt={`${name} logo`}
+          width={22}
+          height={22}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="h-5 w-5 rounded object-contain"
+        />
+      ) : (
+        <span className="text-[10px] font-bold text-cyan-200">
+          {(name || "?").slice(0, 2).toUpperCase()}
+        </span>
+      )}
+    </div>
+  );
+}
 
 interface VSListingClientProps {
   comparisons: Comparison[];
@@ -135,6 +161,13 @@ export default function VSListingClient({ comparisons }: VSListingClientProps) {
               className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:bg-white/[0.05]"
             >
               <div>
+                <div className="mb-3 flex items-center gap-2">
+                  <MiniLogo src={c.logo_a} name={c.tool_a} />
+                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/45">
+                    vs
+                  </span>
+                  <MiniLogo src={c.logo_b} name={c.tool_b} />
+                </div>
                 <h3 className="font-semibold text-white group-hover:text-cyan-300 transition-colors">
                   {c.tool_a} vs {c.tool_b}
                 </h3>

@@ -147,7 +147,7 @@ function formatStars(value?: number) {
     return "Unknown";
   }
 
-  return value.toLocaleString();
+  return value.toLocaleString("en-US");
 }
 
 function getTopLanguage(tools: ComparisonTool[]) {
@@ -198,7 +198,7 @@ function buildComparisonInsights(tools: ComparisonTool[]) {
   const insights: string[] = [];
 
   if (topTool) {
-    insights.push(`${topTool.name} currently leads this comparison with ${topTool.stars.toLocaleString()} GitHub stars.`);
+    insights.push(`${topTool.name} currently leads this comparison with ${topTool.stars.toLocaleString("en-US")} GitHub stars.`);
   }
 
   insights.push(`${tools.length} row${tools.length === 1 ? "" : "s"} are included in the comparison table for quick shortlisting.`);
@@ -384,7 +384,7 @@ export default async function WeeklyRoundupPage({
                     </div>
                     {typeof tool.github_stars === "number" ? (
                       <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-xs text-cyan-100">
-                        ★ {tool.github_stars.toLocaleString()}
+                        ★ {tool.github_stars.toLocaleString("en-US")}
                       </span>
                     ) : null}
                   </div>
@@ -476,7 +476,7 @@ export default async function WeeklyRoundupPage({
                           )}
                         </td>
                         <td className="px-5 py-4 text-white/70">
-                          {typeof tool.stars === "number" ? tool.stars.toLocaleString() : "-"}
+                          {typeof tool.stars === "number" ? tool.stars.toLocaleString("en-US") : "-"}
                         </td>
                         <td className="px-5 py-4 text-white/70">{tool.language || "-"}</td>
                         <td className="px-5 py-4 text-white/70">{tool.license || "-"}</td>

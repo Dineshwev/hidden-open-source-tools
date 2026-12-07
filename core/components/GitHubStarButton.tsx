@@ -41,7 +41,7 @@ export default function GitHubStarButton() {
       {!failed && (
         <div className="flex items-center gap-1 border-l border-white/10 pl-2 text-xs text-[color:var(--nav-muted)]">
           {stars !== null ? (
-            <span className="animate-in fade-in transition-all duration-500">{stars.toLocaleString()}</span>
+            <span className="animate-in fade-in transition-all duration-500">{stars.toLocaleString("en-US")}</span>
           ) : (
             <span className="opacity-40 animate-pulse">---</span>
           )}

@@ -15,6 +15,8 @@ export interface ScrapedTool {
   github_stars?: number | null;
   language?: string | null;
   license?: string | null;
+  pricing_info?: string | null;
+  docker_ready?: boolean;
   source_site: string | null;
   status: ToolStatus;
   scraped_at: string;

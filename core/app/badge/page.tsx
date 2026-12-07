@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { getAdmin } from "@/lib/backend_lib/supabase-server";
 import { getSiteUrl } from "@/lib/site-url";
 import { dedupeToolRowsBySlug } from "@/lib/tool-records";
+import { isValidSlug } from "@/lib/seo/metadata-text";
 import BadgeGeneratorClient from "./BadgeGeneratorClient";
 
 export const revalidate = 3600;
 const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
-  title: "Embed GitHub README Badge | The Cloud Rain",
+  title: "Embed GitHub README Badge",
   description:
     "Generate and embed an official 'Featured on The Cloud Rain | ★ Verified Open Source' badge for your open-source GitHub repository and documentation.",
   alternates: {
@@ -32,12 +33,14 @@ export default async function BadgePage() {
     .order("github_stars", { ascending: false, nullsFirst: false })
     .limit(300);
 
-  const tools = dedupeToolRowsBySlug(data || []).map((t: any) => ({
-    name: String(t.name || t.title || "Tool"),
-    slug: String(t.slug || ""),
-    category: String(t.category || "Open Source"),
-    stars: typeof t.github_stars === "number" ? t.github_stars : null,
-  }));
+  const tools = dedupeToolRowsBySlug(data || [])
+    .filter((t: any) => isValidSlug(t?.slug))
+    .map((t: any) => ({
+      name: String(t.name || t.title || "Tool"),
+      slug: String(t.slug).trim(),
+      category: String(t.category || "Open Source"),
+      stars: typeof t.github_stars === "number" ? t.github_stars : null,
+    }));
 
   const structuredData = {
     "@context": "https://schema.org",

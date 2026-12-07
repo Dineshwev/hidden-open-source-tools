@@ -4,6 +4,7 @@ import slugify from "slugify";
 import FreeToolsPageClient from "./FreeToolsPageClient";
 import { getAdmin } from "@/lib/backend_lib/supabase-server";
 import { dedupeToolRowsBySlug } from "@/lib/tool-records";
+import { isValidSlug } from "@/lib/seo/metadata-text";
 import type { ScrapedTool, ToolCategory } from "@/lib/types/scraped-tools.types";
 
 import { getApprovedSuccessToolCount } from "@/lib/tool-count";
@@ -15,8 +16,8 @@ export const revalidate = 3600;
 export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getSiteUrl();
   const toolCount = await getApprovedSuccessToolCount();
-  const pageTitle = `Open-Source Developer Tools & Self-Hosted Directory (2026)`;
-  const pageDescription = `Browse ${toolCount}+ verified open-source tools and free SaaS replacements. Filter by GitHub stars, SPDX license, Docker Compose readiness, and SaaS replaced.`;
+  const pageTitle = `Open-Source Tools Directory (2026)`;
+  const pageDescription = `Browse ${toolCount}+ verified open-source tools and free SaaS alternatives. Filter by GitHub stars, license, Docker setup, and SaaS replaced.`;
 
   return {
     title: pageTitle,
@@ -30,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
       url: `${siteUrl}${pagePath}`,
       images: [
         {
-          url: `${siteUrl}/og/free-tools.png`,
+          url: `${siteUrl}/og-image.png`,
           width: 1200,
           height: 630,
           alt: "Open-Source Tools Directory"
@@ -38,10 +39,6 @@ export async function generateMetadata(): Promise<Metadata> {
       ]
     }
   };
-}
-
-function normalizeSearchTerm(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value[0] : value;
 }
 
 function buildToolSlug(row: any) {
@@ -80,6 +77,12 @@ function mapOpenSourceTool(row: any): ScrapedTool {
     github_stars: typeof row?.github_stars === "number" ? row.github_stars : null,
     language: row?.language ? String(row.language) : null,
     license: row?.license ? String(row.license) : null,
+    pricing_info: row?.pricing_info ? String(row.pricing_info) : null,
+    docker_ready: Boolean(
+      row?.deployment_info?.docker ||
+        row?.deployment_info?.docker_compose ||
+        row?.deployment_info?.self_hosted
+    ),
     source_site: row?.source_site ?? null,
     status: "approved",
     scraped_at: String(row?.created_at || row?.scraped_at || row?.inserted_at || row?.updated_at || new Date(0).toISOString()),
@@ -88,22 +91,12 @@ function mapOpenSourceTool(row: any): ScrapedTool {
   };
 }
 
-export default async function FreeToolsPage({
-  searchParams
-}: {
-  searchParams?: {
-    search?: string | string[];
-    category?: string | string[];
-    saas?: string | string[];
-    language?: string | string[];
-    license?: string | string[];
-  };
-}) {
+export default async function FreeToolsPage() {
   const supabase = getAdmin();
   const { data, error } = await supabase
     .from("open_source_tools")
     .select(
-      "id, slug, name, description, logo_url, url, category, github_stars, language, license, status, created_at"
+      "id, slug, name, description, logo_url, url, category, github_stars, language, license, pricing_info, deployment_info, status, created_at"
     )
     .eq("status", "approved")
     .order("github_stars", { ascending: false, nullsFirst: false });
@@ -112,14 +105,10 @@ export default async function FreeToolsPage({
     console.error("Supabase error in FreeToolsPage:", JSON.stringify(error));
   }
 
-  const searchTerm = normalizeSearchTerm(searchParams?.search)?.trim() || "";
-  const categoryParam = normalizeSearchTerm(searchParams?.category)?.trim() || "";
-  const saasParam = normalizeSearchTerm(searchParams?.saas)?.trim() || "";
-  const languageParam = normalizeSearchTerm(searchParams?.language)?.trim() || "";
-  const licenseParam = normalizeSearchTerm(searchParams?.license)?.trim() || "";
-
   const uniqueRows = error || !Array.isArray(data) ? [] : dedupeToolRowsBySlug(data);
-  const initialTools = uniqueRows.map(mapOpenSourceTool);
+  const initialTools = uniqueRows
+    .map(mapOpenSourceTool)
+    .filter((tool) => isValidSlug(tool.slug));
 
   const uniqueCategoryRows = dedupeToolRowsBySlug(
     (Array.isArray(data) ? data : []).filter((row: any) => String(row?.status).toLowerCase() === "approved")
@@ -148,11 +137,6 @@ export default async function FreeToolsPage({
     <FreeToolsPageClient
       initialTools={initialTools}
       initialCount={initialTools.length}
-      initialCategory={categoryParam || "all"}
-      initialSearch={searchTerm}
-      initialSaaS={saasParam || "all"}
-      initialLanguage={languageParam || "all"}
-      initialLicense={licenseParam || "all"}
       categoryCounts={counts}
     />
   );

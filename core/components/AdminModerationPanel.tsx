@@ -1027,11 +1027,11 @@ export default function AdminModerationPanel() {
                       <h3 className="font-display text-xl text-white">{row.title}</h3>
                       <p className="mt-1 text-sm text-white/60">{row.category.name}</p>
                       <p className="mt-1 text-xs text-white/45">
-                        {new Date(row.createdAt).toLocaleString()} • {(row.fileSize / (1024 * 1024)).toFixed(2)} MB
+                        {new Date(row.createdAt).toLocaleString("en-US")} • {(row.fileSize / (1024 * 1024)).toFixed(2)} MB
                       </p>
                       {row.reviewedAt && (
                         <p className="mt-2 text-xs text-white/45 italic">
-                          Reviewed: {new Date(row.reviewedAt).toLocaleString()}
+                          Reviewed: {new Date(row.reviewedAt).toLocaleString("en-US")}
                         </p>
                       )}
                     </div>

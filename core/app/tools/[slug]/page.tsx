@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdmin } from "@/lib/backend_lib/supabase-server";
 import { dedupeToolRowsBySlug } from "@/lib/tool-records";
-import { cleanSeoDescription } from "@/lib/seo/metadata-text";
+import { cleanSeoDescription, cleanSeoTitle, isValidSlug } from "@/lib/seo/metadata-text";
 import { cleanToolMarkdownContent } from "@/lib/clean-tool-content";
 import { buildToolStructuredData } from "@/lib/seo/toolStructuredData";
 import { getReplacedSaaS } from "@/lib/saas-replacements-map";
@@ -14,6 +14,7 @@ import { resolveCategorySlug } from "@/lib/categories";
 import DockerQuickstart from "@/components/tools/DockerQuickstart";
 import ToolDetailActions from "@/components/tools/ToolDetailActions";
 import MaintainerBadgeCard from "@/components/tools/MaintainerBadgeCard";
+import CommunitySelfHostCard from "@/components/tools/CommunitySelfHostCard";
 import ToolHealthCard from "@/components/tools/ToolHealthCard";
 import RepoPreviewCard from "@/components/tools/RepoPreviewCard";
 import ArchitectureFlowchart from "@/components/tools/ArchitectureFlowchart";
@@ -22,6 +23,7 @@ import ScannableToolOverview from "@/components/tools/ScannableToolOverview";
 import ToolStickySidebar from "@/components/tools/ToolStickySidebar";
 import { marked } from "marked";
 import { formatLicense } from "@/lib/utils/license";
+import { getToolLogoSrc } from "@/lib/tool-visuals";
 import { ExternalLink, Star, GitFork, Code2, Scale, Clock, ChevronDown, ArrowRight, CheckCircle2, XCircle, ThumbsUp, Ban } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
@@ -81,9 +83,8 @@ function getDomain(url: string) {
   }
 }
 
-function getFaviconUrl(url: string) {
-  const domain = getDomain(url);
-  return domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128` : "";
+function getFaviconUrl(url: string, logoUrl?: string | null) {
+  return getToolLogoSrc(url, logoUrl) || "";
 }
 
 function cleanDescription(description: string) {
@@ -93,14 +94,52 @@ function cleanDescription(description: string) {
     .replace(/\(https?:\/\/[^\)]+\)/g, "")
     .replace(/\(\)/g, "")
     .replace(/\s+/g, " ")
-    .replace(/[\s,.]+$/g, "")
+    .replace(/[\s,]+$/g, "")
     .trim();
 }
 
-/** Returns only the first sentence (used for the hero tagline to avoid duplicating the full About text). */
+/** Returns only the first complete sentence without chopping words mid-sentence. */
 function firstSentence(description: string): string {
-  const match = description.match(/^[^.!?]+[.!?]/);
-  return match ? match[0].trim() : description.slice(0, 120).trim();
+  const trimmed = description.trim();
+  const match = trimmed.match(/^[^.!?]+[.!?]/);
+  if (match && match[0].trim().length <= 240) {
+    return match[0].trim();
+  }
+  if (trimmed.length <= 220) {
+    return trimmed;
+  }
+  const sliced = trimmed.slice(0, 217);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return `${(lastSpace > 120 ? sliced.slice(0, lastSpace) : sliced).trimEnd()}...`;
+}
+
+/** Extracts bullet points under matching Markdown headings (e.g. Pros/Cons) as a fallback for older tool rows. */
+function extractSectionBullets(markdown: string | null | undefined, headingPattern: RegExp): string[] {
+  if (!markdown) return [];
+  const lines = markdown.split(/\r?\n/);
+  let capturing = false;
+  const items: string[] = [];
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    const headingMatch = line.match(/^#{2,4}\s+(.+)$/);
+    if (headingMatch) {
+      if (capturing && items.length > 0) break;
+      capturing = headingPattern.test(headingMatch[1]);
+      continue;
+    }
+    if (!capturing) continue;
+    const bulletMatch = line.match(/^[-*+]\s+(.+)$/);
+    if (bulletMatch) {
+      const cleaned = bulletMatch[1]
+        .replace(/\*\*([^*]+)\*\*/g, "$1")
+        .replace(/`([^`]+)`/g, "$1")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .trim();
+      if (cleaned.length > 6) items.push(cleaned);
+      if (items.length >= 6) break;
+    }
+  }
+  return items;
 }
 
 function getSeoDescriptionSnippet(description: string) {
@@ -234,9 +273,18 @@ export async function generateMetadata({ params }: ToolPageProps): Promise<Metad
     }
   }
 
-  const title = saasTarget
-    ? `${tool.name} (2026): Open-Source ${saasTarget} Alternative & Docker Setup`
-    : `${tool.name} (2026): Open-Source ${cleanCat} Tool, Docker & Review`;
+  const rawTitle = saasTarget
+    ? `${tool.name}: Open-Source ${saasTarget} Alternative`
+    : `${tool.name}: Open-Source ${cleanCat} Tool`;
+  const compactTitle = saasTarget
+    ? `${tool.name}: ${saasTarget} Alternative (2026)`
+    : `${tool.name} (2026): Open-Source Tool`;
+  const title =
+    rawTitle.length <= 43
+      ? cleanSeoTitle(rawTitle)
+      : compactTitle.length <= 43
+      ? cleanSeoTitle(compactTitle)
+      : cleanSeoTitle(rawTitle, 43);
 
   const starBadge =
     tool.github_stars && tool.github_stars > 0
@@ -253,7 +301,6 @@ export async function generateMetadata({ params }: ToolPageProps): Promise<Metad
   const truncatedDesc =
     fullDesc.length > 158 ? `${fullDesc.slice(0, 155).trimEnd()}...` : fullDesc;
   const description = cleanSeoDescription(truncatedDesc);
-  const faviconUrl = getFaviconUrl(tool.url);
   const canonicalUrl = `${siteUrl}/tools/${tool.slug}`;
   const hasSubstantiveContent =
     tool.structured_content_status === "success" ||
@@ -298,7 +345,7 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
   const { data: rawRows } = await supabaseAdmin
     .from("open_source_tools")
     .select(
-      "id, slug, created_at, license, github_last_commit, github_checked_at, github_archived, deployment_info, pros, cons, best_for, not_for, key_features, integrations, pricing_info"
+      "id, slug, logo_url, created_at, license, github_last_commit, github_checked_at, github_archived, deployment_info, pros, cons, best_for, not_for, key_features, integrations, pricing_info"
     )
     .eq("slug", params.slug)
     .or("status.eq.approved,status.eq.APPROVED")
@@ -316,9 +363,21 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
       ? val.map((item) => String(item || "").trim()).filter(Boolean)
       : [];
 
-  const prosList = toStringList(rawRow?.pros);
-  const consList = toStringList(rawRow?.cons);
-  const bestForList = toStringList(rawRow?.best_for);
+  const rawProsList = toStringList(rawRow?.pros);
+  const rawConsList = toStringList(rawRow?.cons);
+  const rawBestForList = toStringList(rawRow?.best_for);
+  const prosList =
+    rawProsList.length > 0
+      ? rawProsList
+      : extractSectionBullets(tool.ai_content, /\b(pros|strengths|advantages|why choose)\b/i);
+  const consList =
+    rawConsList.length > 0
+      ? rawConsList
+      : extractSectionBullets(tool.ai_content, /\b(cons|limitations|trade-?offs|drawbacks)\b/i);
+  const bestForList =
+    rawBestForList.length > 0
+      ? rawBestForList
+      : extractSectionBullets(tool.ai_content, /\b(best for|ideal for|use cases)\b/i);
   const notForList = toStringList(rawRow?.not_for);
   const keyFeaturesList = toStringList(rawRow?.key_features);
   const integrationsList = toStringList(rawRow?.integrations);
@@ -373,7 +432,8 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
 
   const relatedVs: RelatedComparison[] = (rawRelatedVs ?? [])
     .filter((comp: any) => {
-      const slug = String(comp?.slug || "").toLowerCase();
+      if (!isValidSlug(comp?.slug)) return false;
+      const slug = String(comp.slug).toLowerCase();
       const a = String(comp?.tool_a || "").toLowerCase();
       const b = String(comp?.tool_b || "").toLowerCase();
       const targetSlug = baseSlug.toLowerCase();
@@ -402,6 +462,7 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
 
   const matchingAlternatives = (allAlts ?? [])
     .filter((alt: any) => {
+      if (!isValidSlug(alt?.saas_slug)) return false;
       const list = alt?.content?.alternatives;
       if (!Array.isArray(list)) return false;
       return list.some(
@@ -451,6 +512,7 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
 
   const categoryTools = (categoryToolsCandidates ?? [])
     .filter((ct) => {
+      if (!isValidSlug(ct?.slug)) return false;
       if (!currentGithubOwner) return true;
       try {
         const parts = new URL(String(ct.url ?? "")).pathname.split("/").filter(Boolean);
@@ -462,7 +524,7 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
     })
     .slice(0, 4);
 
-  const faviconUrl = getFaviconUrl(tool.url);
+  const faviconUrl = getFaviconUrl(tool.url, rawRow?.logo_url ? String(rawRow.logo_url) : null);
   const cleanedDescription = cleanDescription(cleanToolMarkdownContent(tool.description));
   const heroTagline = firstSentence(cleanedDescription);
   const hasStructuredCards =
@@ -626,13 +688,13 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
                 {starsCount != null && (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300">
                     <Star className="h-3.5 w-3.5 fill-amber-300/30 text-amber-300" />
-                    <span>{starsCount.toLocaleString()} stars</span>
+                    <span>{starsCount.toLocaleString("en-US")} stars</span>
                   </span>
                 )}
                 {forksCount != null && (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs text-white/75">
                     <GitFork className="h-3 w-3 text-white/50" />
-                    <span>{forksCount.toLocaleString()} forks</span>
+                    <span>{forksCount.toLocaleString("en-US")} forks</span>
                   </span>
                 )}
                 {displayLanguage && (
@@ -925,6 +987,28 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
         </section>
       )}
 
+      {/* ── Visual Repository / Project Preview Card (Above Overview) ── */}
+      {githubRepoRef && githubUrl && (
+        <section className="overflow-hidden rounded-3xl border border-white/10 bg-black/40">
+          <a
+            href={githubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group block"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`https://opengraph.githubassets.com/1/${githubRepoRef.owner}/${githubRepoRef.repo}`}
+              alt={`${tool.name} GitHub repository preview`}
+              width={1280}
+              height={640}
+              loading="lazy"
+              className="h-auto w-full object-cover transition duration-300 group-hover:scale-[1.01]"
+            />
+          </a>
+        </section>
+      )}
+
       {/* ── Scannable Summary, Key Features, Integrations & Collapsible Long Deep-Dive ── */}
       <ScannableToolOverview
         toolName={tool.name}
@@ -937,8 +1021,8 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
         pricingInfo={pricingInfo}
       />
 
-      {/* ── 1-Click Docker / Self-Hosting Quickstart ── */}
-      {isSelfHostable && (
+      {/* ── 1-Click Docker / Self-Hosting Quickstart (or CLI / Package Install for non-Docker tools) ── */}
+      {isSelfHostable ? (
         <div id="docker-quickstart" className="scroll-mt-24">
           <DockerQuickstart
             toolName={tool.name}
@@ -947,6 +1031,46 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
             githubUrl={githubUrl}
           />
         </div>
+      ) : (
+        githubUrl && (
+          <section
+            id="quick-install"
+            className="scroll-mt-24 rounded-3xl border border-cyan-400/20 bg-white/[0.02] p-6 sm:p-8 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-cyan-300/85">
+                  Local / CLI Quickstart
+                </p>
+                <h2 className="mt-1 font-display text-xl font-bold text-white">
+                  Install {tool.name} Locally
+                </h2>
+              </div>
+              <a
+                href={githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-medium text-white/80 hover:border-cyan-400/40 hover:text-cyan-200 transition"
+              >
+                <span>View Install Docs on GitHub</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+            <pre className="overflow-x-auto rounded-2xl border border-white/10 bg-black/50 p-4 font-mono text-xs text-cyan-200">
+              <code>
+                {(() => {
+                  const lang = (displayLanguage || "").toLowerCase();
+                  const pkg = (githubRepoRef?.repo || tool.slug).toLowerCase();
+                  if (lang === "python") return `pip install ${pkg}\n# Or clone from source:\ngit clone ${githubUrl}.git`;
+                  if (lang === "javascript" || lang === "typescript") return `npx ${pkg}\n# Or install globally:\nnpm install -g ${pkg}`;
+                  if (lang === "rust") return `cargo install ${pkg}\n# Or clone from source:\ngit clone ${githubUrl}.git`;
+                  if (lang === "go" && githubRepoRef) return `go install github.com/${githubRepoRef.owner}/${githubRepoRef.repo}@latest`;
+                  return `git clone ${githubUrl}.git\ncd ${pkg}`;
+                })()}
+              </code>
+            </pre>
+          </section>
+        )
       )}
 
       {/* ── Animated Self-Hosting Architecture Flowchart & VPS Hardware Estimator ── */}
@@ -1053,6 +1177,9 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
           />
         </div>
       </section>
+
+      {/* ── Community Self-Hosting Upvote & Deployment Notes (UGC) ── */}
+      <CommunitySelfHostCard toolName={tool.name} slug={tool.slug} />
 
       {/* ── Maintainer Badge / Embed in README ── */}
       <MaintainerBadgeCard

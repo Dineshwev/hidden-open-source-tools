@@ -34,6 +34,49 @@ export default function Navbar() {
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isMac, setIsMac] = useState(false);
+  const [searchIndex, setSearchIndex] = useState<{
+    tools: { name: string; slug: string; category: string; stars: number | null }[];
+    alternatives: { name: string; slug: string }[];
+  } | null>(null);
+
+  // Lazily load lightweight search index the first time Ctrl+K / Search is opened
+  useEffect(() => {
+    if (!searchOpen || searchIndex) return;
+    fetch("/api/search-index")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.tools)) {
+          setSearchIndex({
+            tools: data.tools,
+            alternatives: Array.isArray(data.alternatives) ? data.alternatives : [],
+          });
+        }
+      })
+      .catch(() => null);
+  }, [searchOpen, searchIndex]);
+
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const liveToolMatches =
+    trimmedQuery && searchIndex
+      ? searchIndex.tools
+          .filter(
+            (t) =>
+              t.name.toLowerCase().includes(trimmedQuery) ||
+              t.slug.toLowerCase().includes(trimmedQuery) ||
+              t.category.toLowerCase().includes(trimmedQuery)
+          )
+          .slice(0, 5)
+      : [];
+  const liveAltMatches =
+    trimmedQuery && searchIndex
+      ? searchIndex.alternatives
+          .filter(
+            (a) =>
+              a.name.toLowerCase().includes(trimmedQuery) ||
+              a.slug.toLowerCase().includes(trimmedQuery)
+          )
+          .slice(0, 3)
+      : [];
 
   // Global Ctrl+K / Cmd+K shortcut
   useEffect(() => {
@@ -197,6 +240,58 @@ export default function Navbar() {
                   Search Articles
                 </button>
               </div>
+
+              {/* Instant Live Matches (Tools & SaaS Alternatives) */}
+              {trimmedQuery && (liveAltMatches.length > 0 || liveToolMatches.length > 0) && (
+                <div className="space-y-2 border-t border-white/10 pt-2.5">
+                  {liveAltMatches.length > 0 && (
+                    <div>
+                      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-300/80">
+                        SaaS Alternative Hubs
+                      </p>
+                      <div className="space-y-1">
+                        {liveAltMatches.map((alt) => (
+                          <Link
+                            key={alt.slug}
+                            href={`/alternatives/${alt.slug}`}
+                            onClick={closePanels}
+                            className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-white/85 transition hover:bg-white/10 hover:text-cyan-200"
+                          >
+                            <span>Open-Source {alt.name} Alternatives</span>
+                            <span className="text-[11px] text-emerald-300">Hub →</span>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {liveToolMatches.length > 0 && (
+                    <div>
+                      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-300/80">
+                        Open-Source Tools
+                      </p>
+                      <div className="space-y-1">
+                        {liveToolMatches.map((tool) => (
+                          <Link
+                            key={tool.slug}
+                            href={`/tools/${tool.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={closePanels}
+                            className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs text-white/85 transition hover:bg-white/10 hover:text-cyan-200"
+                          >
+                            <span className="truncate font-medium">{tool.name}</span>
+                            <span className="shrink-0 text-[11px] text-white/45">
+                              {tool.stars && tool.stars > 0
+                                ? `★ ${tool.stars >= 1000 ? `${(tool.stars / 1000).toFixed(1)}k` : tool.stars}`
+                                : tool.category}
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Popular Instant Searches */}
               <div className="pt-2 border-t border-white/5">

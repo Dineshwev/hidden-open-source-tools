@@ -8,6 +8,7 @@ import { getSiteUrl } from "@/lib/site-url";
 import { cleanSeoDescription, cleanSeoTitle } from "@/lib/seo/metadata-text";
 import { BEST_TOOL_GUIDES } from "@/lib/best-guides";
 import { formatLicense } from "@/lib/utils/license";
+import { formatCommitFreshness, formatCompactStars, getToolLogoSrc, isHttpUrl } from "@/lib/tool-visuals";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
 export const revalidate = 3600;
@@ -61,8 +62,8 @@ export async function generateMetadata({ params }: { params: { industrySlug: str
 
     const page = data as any;
     return {
-      title: cleanSeoTitle(page.meta_title || "Best Developer Tools"),
-      description: cleanSeoDescription(page.meta_description || "Discover the best tools."),
+      title: cleanSeoTitle(page.meta_title || "Best Developer Tools", 43),
+      description: cleanSeoDescription(page.meta_description || "Discover the best tools.", 155),
       alternates: {
         canonical: getIndustryPagePath(slug)
       }
@@ -97,7 +98,7 @@ export default async function IndustrySlugPage({ params }: { params: { industryS
   if (Array.isArray(page.tool_ids) && page.tool_ids.length > 0) {
     const { data: toolsData, error: toolsError } = await supabase
       .from("open_source_tools")
-      .select("id, name, slug, description, category, url, logo_url, license, status, deployment_info")
+      .select("id, name, slug, description, category, url, logo_url, license, status, deployment_info, github_stars, language, github_last_commit")
       .in("id", page.tool_ids);
 
     if (!toolsError && Array.isArray(toolsData)) {
@@ -231,6 +232,7 @@ export default async function IndustrySlugPage({ params }: { params: { industryS
               <thead>
                 <tr className="border-b border-white/10 text-white/40 uppercase tracking-wider font-semibold">
                   <th className="py-2.5 pr-4">Tool</th>
+                  <th className="py-2.5 px-4">GitHub Stars</th>
                   <th className="py-2.5 px-4">Category</th>
                   <th className="py-2.5 px-4">License</th>
                   <th className="py-2.5 px-4">Self-Hosted Docker</th>
@@ -249,18 +251,38 @@ export default async function IndustrySlugPage({ params }: { params: { industryS
                       : dep?.self_hosted
                         ? "Self-Hostable"
                         : "Open Source";
+                  const logoSrc = getToolLogoSrc(tool.url, tool.logo_url);
+                  const starsLabel = formatCompactStars(tool.github_stars);
 
                   return (
                     <tr key={tool.id} className="hover:bg-white/[0.02] transition-colors">
-                      <td className="py-3 pr-4 font-semibold text-white">{tool.name}</td>
+                      <td className="py-3 pr-4 font-semibold text-white">
+                        <div className="flex items-center gap-2">
+                          {logoSrc && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={logoSrc}
+                              alt={`${tool.name || "Tool"} logo`}
+                              width={20}
+                              height={20}
+                              loading="lazy"
+                              className="h-5 w-5 shrink-0 rounded object-contain bg-white/5 p-0.5"
+                            />
+                          )}
+                          <span>{tool.name}</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 font-mono text-amber-300">
+                        {starsLabel ? `★ ${starsLabel}` : "—"}
+                      </td>
                       <td className="py-3 px-4 text-white/60">{tool.category || "Open Source"}</td>
                       <td className="py-3 px-4 font-mono text-white/80">{formattedLic}</td>
                       <td className="py-3 px-4 font-mono text-cyan-200">{dockerReady}</td>
                       <td className="py-3 pl-4">
                         <Link
                           href={href}
-                          target={isApproved ? undefined : "_blank"}
-                          rel={isApproved ? undefined : "noopener noreferrer"}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="text-cyan-300 hover:text-cyan-200 font-semibold underline underline-offset-2"
                         >
                           {isApproved ? "View Tool →" : "Visit Site ↗"}
@@ -282,42 +304,92 @@ export default async function IndustrySlugPage({ params }: { params: { industryS
             {tools.map((tool: any) => {
               const isApproved = String(tool.status || "").toLowerCase() === "approved";
               const toolUrl = isApproved && tool.slug ? `/tools/${tool.slug}` : (tool.url || "#");
+              const logoSrc = getToolLogoSrc(tool.url, tool.logo_url);
+              const starsLabel = formatCompactStars(tool.github_stars);
+              const commitLabel = formatCommitFreshness(tool.github_last_commit);
+              const formattedLic = tool.license ? formatLicense(String(tool.license)) : null;
 
               return (
-                <div key={tool.id} className="group relative rounded-3xl border border-white/10 bg-black/20 p-6 md:p-8 transition-colors hover:bg-white/[0.05]">
-                  <Link
-                    href={toolUrl}
-                    target={isApproved ? undefined : "_blank"}
-                    rel={isApproved ? undefined : "noopener noreferrer"}
-                    className="absolute inset-0 z-10"
-                  />
-                  <div className="flex items-start gap-4">
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/10 p-2">
-                      {tool.logo_url ? (
-                        <Image
-                          src={tool.logo_url}
-                          alt={`${tool.name || 'Tool'} logo`}
-                          width={40}
-                          height={40}
-                          className="h-10 w-10 rounded-lg object-contain"
-                          unoptimized
-                        />
-                      ) : (
-                        <span className="font-display text-2xl text-white">{tool.name?.[0]?.toUpperCase() || "?"}</span>
+                <div key={tool.id} className="group relative flex flex-col justify-between rounded-3xl border border-white/10 bg-black/20 p-6 md:p-8 transition-colors hover:bg-white/[0.05]">
+                  <div>
+                    <div className="flex items-start gap-4">
+                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/10 p-2">
+                        {logoSrc ? (
+                          <Image
+                            src={logoSrc}
+                            alt={`${tool.name || "Tool"} logo`}
+                            width={40}
+                            height={40}
+                            className="h-10 w-10 rounded-lg object-contain"
+                            unoptimized
+                          />
+                        ) : (
+                          <span className="font-display text-2xl text-white">{tool.name?.[0]?.toUpperCase() || "?"}</span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-2 pt-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-100">
+                            {tool.category || "Resource"}
+                          </span>
+                          {starsLabel && (
+                            <span className="inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+                              ★ {starsLabel}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-display text-2xl text-white transition-colors group-hover:text-cyan-400">
+                          <Link
+                            href={toolUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {tool.name}
+                          </Link>
+                        </h3>
+                      </div>
+                    </div>
+                    <p className="mt-5 text-sm leading-7 text-white/70 line-clamp-3">
+                      {stripMarkdown(tool.description ?? "")}
+                    </p>
+                    <div className="mt-4 flex flex-wrap gap-2 text-xs text-white/60">
+                      {formattedLic && (
+                        <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 font-mono text-white/80">
+                          {formattedLic}
+                        </span>
+                      )}
+                      {tool.language && (
+                        <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-cyan-200/80">
+                          {tool.language}
+                        </span>
+                      )}
+                      {commitLabel && (
+                        <span className="rounded-md border border-emerald-400/20 bg-emerald-400/5 px-2 py-0.5 text-emerald-300">
+                          Active · {commitLabel}
+                        </span>
                       )}
                     </div>
-                    <div className="space-y-2 pt-1">
-                      <span className="inline-flex rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-100">
-                        {tool.category || "Resource"}
-                      </span>
-                      <h3 className="font-display text-2xl text-white transition-colors group-hover:text-cyan-400">
-                        {tool.name}
-                      </h3>
-                    </div>
                   </div>
-                  <p className="mt-5 text-sm leading-7 text-white/70 line-clamp-3 relative z-20">
-                    {stripMarkdown(tool.description ?? "")}
-                  </p>
+                  <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/10 pt-4 text-xs">
+                    <Link
+                      href={toolUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-full border border-cyan-400/35 bg-cyan-400/10 px-3.5 py-1.5 font-semibold text-cyan-200 transition hover:bg-cyan-400/20"
+                    >
+                      {isApproved ? "Specs & Docker →" : "Visit Site ↗"}
+                    </Link>
+                    {isApproved && isHttpUrl(tool.url) && (
+                      <a
+                        href={tool.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-full border border-white/15 px-3.5 py-1.5 font-medium text-white/75 transition hover:border-white/35 hover:text-white"
+                      >
+                        Official Website / Repo ↗
+                      </a>
+                    )}
+                  </div>
                 </div>
               );
             })}

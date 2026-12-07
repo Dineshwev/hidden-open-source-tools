@@ -75,7 +75,7 @@ export default function AboutPage() {
         <article className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
           <h2 className="text-xl font-semibold text-white">What we do</h2>
           <p className="mt-3 text-sm leading-relaxed text-white/65">
-            We host moderated digital resources, present them through structured and randomized discovery experiences, and support the site with sponsor placements that stay out of the way.
+            We curate and audit open-source software, present tools through structured SaaS-alternative hubs, head-to-head comparisons, and Docker self-hosting guides, and support the site with clearly labeled sponsor placements.
           </p>
           <p className="mt-3 text-sm leading-relaxed text-white/65">
             We try to add enough context around each discovery route that users can understand what a page is for, what kind of resource they are looking at, and how platform rules shape the experience. That includes clearer navigation, readable support pages, and moderation language that explains why a listing is visible.
@@ -99,7 +99,7 @@ export default function AboutPage() {
             The platform is built for solo developers, early-stage teams, and learners who need practical tools fast. We focus on resources that are usable today, not just trendy links that go stale after a week.
           </p>
           <p className="mt-3 text-sm leading-relaxed text-white/65">
-            That means the site should still feel useful whether you are looking for no-cost developer tools, browsing open-source software, comparing resource directories, or simply trying to understand whether a download page is maintained with real operational standards.
+            That means the site should still feel useful whether you are replacing expensive SaaS subscriptions, comparing Docker self-hosting requirements, auditing SPDX licenses, or estimating 1-year VPS infrastructure costs.
           </p>
         </article>
         <article className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
@@ -128,7 +128,7 @@ export default function AboutPage() {
         <h2 className="text-2xl font-semibold text-white">Product principles</h2>
         <ul className="mt-5 space-y-3 text-sm leading-relaxed text-white/70">
           <li>1. Clear disclosure for ads and sponsor placements.</li>
-          <li>2. Moderation first for uploaded files and community content.</li>
+          <li>2. Moderation first for tool submissions and community deployment notes.</li>
           <li>3. Legal pages that explain ownership, licensing, and privacy in plain language.</li>
           <li>4. A layout that works on desktop and mobile without forcing extra steps.</li>
           <li>5. Fast browsing with progressive loading and clear fallbacks when services fail.</li>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, ShieldCheck, Sparkles, ExternalLink } from "lucide-react";
 
 type MaintainerBadgeCardProps = {
@@ -166,6 +167,26 @@ export default function MaintainerBadgeCard({
         <pre className="overflow-x-auto font-mono text-xs text-white/70 whitespace-pre-wrap break-all select-all py-1">
           {activeCode}
         </pre>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs">
+          <Link
+            href={`/badge?tool=${encodeURIComponent(slug)}`}
+            className="font-medium text-cyan-300/90 hover:text-cyan-200 transition"
+          >
+            Customize badge styles on /badge →
+          </Link>
+          <a
+            href={`https://x.com/intent/tweet?text=${encodeURIComponent(
+              `${toolName} is featured on @TheCloudRain_ with a verified Docker self-hosting & VPS sizing guide:`
+            )}&url=${encodeURIComponent(toolUrl)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-white/60 hover:text-white transition"
+          >
+            <span>Share featured listing on X</span>
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
       </div>
     </section>
   );

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Logo from "./Logo";
+import NewsletterSignup from "./NewsletterSignup";
 
 const mainLinks = [
   { href: "/", label: "Home" },
@@ -10,6 +11,7 @@ const mainLinks = [
   { href: "/article-museum", label: "Articles" },
   { href: "/weekly-roundups", label: "Weekly Roundups" },
   { href: "/upload", label: "Submit a Tool" },
+  { href: "/sponsor", label: "Sponsor / Featured" },
   { href: "/badge", label: "Get GitHub Badge" },
   { href: "/feed.xml", label: "RSS Feed" },
   { href: "/llms.txt", label: "LLMs.txt (AI Index)" }
@@ -59,12 +61,7 @@ export default function Footer() {
           <p className="max-w-md text-sm leading-relaxed text-white/65">
             A curated directory of lightweight open-source tools, self-hosted software, and practical SaaS alternatives for developers and makers.
           </p>
-          <div className="rounded-2xl border border-white/15 bg-white/[0.03] p-4">
-            <p className="text-xs uppercase tracking-[0.3em] text-cyan-200/85">Curation Standard</p>
-            <p className="mt-2 text-sm text-white/70">
-              Every tool is evaluated for open-source license integrity, active maintenance, and transparent developer utility.
-            </p>
-          </div>
+          <NewsletterSignup variant="compact" source="footer" />
           <div className="flex flex-wrap gap-3">
             {socialLinks.map((link) => (
               <a

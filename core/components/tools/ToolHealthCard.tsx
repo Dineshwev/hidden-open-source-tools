@@ -21,8 +21,8 @@ function scoreCommunity(stars: number | null, forks: number | null): { score: nu
   if (s >= 10000) return { score: 90, label: `${(s / 1000).toFixed(1)}k stars · Widely Adopted` };
   if (s >= 3000) return { score: 80, label: `${(s / 1000).toFixed(1)}k stars · Strong` };
   if (s >= 1000) return { score: 70, label: `${(s / 1000).toFixed(1)}k stars · Growing` };
-  if (s >= 250 || f >= 50) return { score: 58, label: `${s.toLocaleString()} stars · Niche` };
-  return { score: 45, label: `${s.toLocaleString()} stars · Emerging` };
+  if (s >= 250 || f >= 50) return { score: 58, label: `${s.toLocaleString("en-US")} stars · Niche` };
+  return { score: 45, label: `${s.toLocaleString("en-US")} stars · Emerging` };
 }
 
 function scoreFreshness(lastCommitIso: string | null, isArchived?: boolean | null): { score: number; label: string } {

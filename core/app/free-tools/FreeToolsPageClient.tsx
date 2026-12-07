@@ -7,6 +7,7 @@ import ToolCard from "@/components/ToolCard";
 import { getSavedSlugs, toggleSaveTool } from "@/lib/saved-tools";
 import DockerStackModal from "@/components/tools/DockerStackModal";
 import { getReplacedSaaS, POPULAR_SAAS_FILTERS } from "@/lib/saas-replacements-map";
+import { resolveToolPricingTier, type PricingTier } from "@/lib/tool-pricing-tier";
 import { formatLicense } from "@/lib/utils/license";
 import type { ScrapedTool } from "@/lib/types/scraped-tools.types";
 
@@ -100,12 +101,16 @@ export default function FreeToolsPageClient({
   const [selectedSaaS, setSelectedSaaS] = useState<string>(initialSaaS || "all");
   const [selectedLanguage, setSelectedLanguage] = useState<string>(initialLanguage || "all");
   const [selectedLicense, setSelectedLicense] = useState<string>(initialLicense || "all");
+  const [selectedPricing, setSelectedPricing] = useState<"all" | PricingTier>("all");
+  const [dockerOnly, setDockerOnly] = useState(false);
   const [sortOption, setSortOption] = useState<SortOption>("stars");
   const [shuffleSeed, setShuffleSeed] = useState(Date.now());
   const [savedSlugs, setSavedSlugs] = useState<Set<string>>(new Set());
   const [filterSavedOnly, setFilterSavedOnly] = useState(false);
   const [copiedStack, setCopiedStack] = useState(false);
   const [isComposeModalOpen, setIsComposeModalOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 36;
 
   const savedToolsForCompose = useMemo(() => {
     return initialTools
@@ -147,6 +152,34 @@ export default function FreeToolsPageClient({
     window.addEventListener("cloudrain:saved-change", handleSavedChange);
     return () => window.removeEventListener("cloudrain:saved-change", handleSavedChange);
   }, []);
+
+  // Read URL query params client-side so /free-tools Server Component remains statically cached via ISR
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("search")?.trim();
+    const cat = params.get("category")?.trim();
+    const saas = params.get("saas")?.trim();
+    const lang = params.get("language")?.trim();
+    const lic = params.get("license")?.trim();
+    const pricing = params.get("pricing")?.trim().toLowerCase();
+    if (q) setSearchQuery(q);
+    if (cat) setSelectedCategory(cat);
+    if (saas) setSelectedSaaS(saas);
+    if (lang) setSelectedLanguage(lang);
+    if (lic) setSelectedLicense(lic);
+    if (pricing === "free" || pricing === "freemium" || pricing === "paid") {
+      setSelectedPricing(pricing);
+    }
+    if (params.get("docker") === "1" || params.get("docker") === "true") {
+      setDockerOnly(true);
+    }
+  }, []);
+
+  // Reset pagination whenever filters or sort change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedCategory, selectedSaaS, selectedLanguage, selectedLicense, selectedPricing, dockerOnly, sortOption, filterSavedOnly]);
 
   // Sync if initial props change
   useEffect(() => {
@@ -207,6 +240,23 @@ export default function FreeToolsPageClient({
       });
     }
 
+    // Filter by Pricing Tier (Free / Freemium / Paid)
+    if (selectedPricing !== "all") {
+      list = list.filter(
+        (tool) =>
+          resolveToolPricingTier({
+            pricing_info: tool.pricing_info,
+            description: tool.description,
+            license: tool.license,
+          }) === selectedPricing
+      );
+    }
+
+    // Filter by Docker / Self-Host Readiness
+    if (dockerOnly) {
+      list = list.filter((tool) => Boolean(tool.docker_ready));
+    }
+
     // Filter by Search Query (searches title, description, category, language, license, and replaced SaaS)
     const query = searchQuery.trim().toLowerCase();
     if (query) {
@@ -240,7 +290,7 @@ export default function FreeToolsPageClient({
     }
 
     return sorted;
-  }, [initialTools, filterSavedOnly, savedSlugs, selectedCategory, selectedSaaS, selectedLanguage, selectedLicense, searchQuery, sortOption, shuffleSeed]);
+  }, [initialTools, filterSavedOnly, savedSlugs, selectedCategory, selectedSaaS, selectedLanguage, selectedLicense, selectedPricing, dockerOnly, searchQuery, sortOption, shuffleSeed]);
 
   const activeCategoryDef = CATEGORY_DEFS.find((c) => c.key === selectedCategory) || CATEGORY_DEFS[0];
   const activeSaaSDef = POPULAR_SAAS_FILTERS.find((s) => s.slug === selectedSaaS);
@@ -249,16 +299,28 @@ export default function FreeToolsPageClient({
     selectedSaaS !== "all" ||
     selectedLanguage !== "all" ||
     selectedLicense !== "all" ||
+    selectedPricing !== "all" ||
+    dockerOnly ||
     searchQuery.trim().length > 0 ||
     filterSavedOnly;
+
+  const totalPages = Math.max(1, Math.ceil(visibleTools.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedTools = useMemo(() => {
+    const start = (safePage - 1) * ITEMS_PER_PAGE;
+    return visibleTools.slice(start, start + ITEMS_PER_PAGE);
+  }, [visibleTools, safePage]);
 
   const handleResetFilters = () => {
     setSelectedCategory("all");
     setSelectedSaaS("all");
     setSelectedLanguage("all");
     setSelectedLicense("all");
+    setSelectedPricing("all");
+    setDockerOnly(false);
     setSearchQuery("");
     setFilterSavedOnly(false);
+    setCurrentPage(1);
   };
 
   return (
@@ -350,6 +412,18 @@ export default function FreeToolsPageClient({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setDockerOnly((v) => !v)}
+              className={`ml-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                dockerOnly
+                  ? "border border-cyan-400/60 bg-cyan-400/20 text-cyan-100 font-semibold"
+                  : "border border-white/10 bg-white/[0.03] text-white/70 hover:border-cyan-400/35 hover:text-cyan-200"
+              }`}
+              title="Show only Docker / self-hostable tools"
+            >
+              🐳 Docker Ready
+            </button>
           </div>
         </div>
 
@@ -398,6 +472,18 @@ export default function FreeToolsPageClient({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setDockerOnly((v) => !v)}
+              className={`ml-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                dockerOnly
+                  ? "border border-cyan-400/60 bg-cyan-400/20 text-cyan-100 font-semibold"
+                  : "border border-white/10 bg-white/[0.03] text-white/70 hover:border-cyan-400/35 hover:text-cyan-200"
+              }`}
+              title="Show only Docker / self-hostable tools"
+            >
+              🐳 Docker Ready
+            </button>
           </div>
         </div>
 
@@ -425,6 +511,60 @@ export default function FreeToolsPageClient({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setDockerOnly((v) => !v)}
+              className={`ml-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                dockerOnly
+                  ? "border border-cyan-400/60 bg-cyan-400/20 text-cyan-100 font-semibold"
+                  : "border border-white/10 bg-white/[0.03] text-white/70 hover:border-cyan-400/35 hover:text-cyan-200"
+              }`}
+              title="Show only Docker / self-hostable tools"
+            >
+              🐳 Docker Ready
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-300/80">
+              <span>Pricing:</span>
+            </span>
+            {(
+              [
+                { key: "all", label: "All" },
+                { key: "free", label: "Free" },
+                { key: "freemium", label: "Freemium" },
+                { key: "paid", label: "Paid" },
+              ] as const
+            ).map((opt) => {
+              const isSelected = selectedPricing === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setSelectedPricing(opt.key)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    isSelected
+                      ? "border border-emerald-400/50 bg-emerald-400/20 text-emerald-200 font-semibold"
+                      : "border border-white/5 bg-white/[0.03] text-white/70 hover:border-white/20 hover:text-white"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setDockerOnly((v) => !v)}
+              className={`ml-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                dockerOnly
+                  ? "border border-cyan-400/60 bg-cyan-400/20 text-cyan-100 font-semibold"
+                  : "border border-white/10 bg-white/[0.03] text-white/70 hover:border-cyan-400/35 hover:text-cyan-200"
+              }`}
+              title="Show only Docker / self-hostable tools"
+            >
+              🐳 Docker Ready
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -449,6 +589,18 @@ export default function FreeToolsPageClient({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setDockerOnly((v) => !v)}
+              className={`ml-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                dockerOnly
+                  ? "border border-cyan-400/60 bg-cyan-400/20 text-cyan-100 font-semibold"
+                  : "border border-white/10 bg-white/[0.03] text-white/70 hover:border-cyan-400/35 hover:text-cyan-200"
+              }`}
+              title="Show only Docker / self-hostable tools"
+            >
+              🐳 Docker Ready
+            </button>
           </div>
         </div>
 
@@ -567,10 +719,95 @@ export default function FreeToolsPageClient({
 
       {/* ── Tools Grid ── */}
       {visibleTools.length > 0 ? (
-        <section className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {visibleTools.map((tool, idx) => (
-            <ToolCard key={tool.id || tool.slug || idx} tool={tool} index={idx} />
-          ))}
+        <section className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-xl font-bold text-white">
+              {selectedCategory !== "all"
+                ? `${activeCategoryDef.label} Tools`
+                : selectedSaaS !== "all"
+                ? `Open-Source ${activeSaaSDef?.name || selectedSaaS} Alternatives`
+                : "Verified Open-Source & Self-Hosted Tools"}
+            </h2>
+            <span className="text-xs text-white/50">
+              Page {safePage} of {totalPages} · Showing {(safePage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(safePage * ITEMS_PER_PAGE, visibleTools.length)} of {visibleTools.length}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {paginatedTools.map((tool, idx) => (
+              <ToolCard key={tool.id || tool.slug || idx} tool={tool} index={idx} />
+            ))}
+          </div>
+
+          {totalPages > 1 && (
+            <nav
+              aria-label="Tools directory pagination"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-xs"
+            >
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => {
+                  setCurrentPage((p) => Math.max(1, p - 1));
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-medium text-white/80 transition hover:border-cyan-400/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                ← Previous
+              </button>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {Array.from({ length: totalPages }, (_, i) => i + 1)
+                  .filter(
+                    (p) =>
+                      p === 1 ||
+                      p === totalPages ||
+                      Math.abs(p - safePage) <= 1
+                  )
+                  .reduce<(number | "ellipsis")[]>((acc, p, idx, arr) => {
+                    if (idx > 0 && p - arr[idx - 1] > 1) acc.push("ellipsis");
+                    acc.push(p);
+                    return acc;
+                  }, [])
+                  .map((item, idx) =>
+                    item === "ellipsis" ? (
+                      <span key={`ellipsis-${idx}`} className="px-1.5 text-white/40">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => {
+                          setCurrentPage(item);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        aria-current={item === safePage ? "page" : undefined}
+                        className={`min-w-[32px] rounded-lg px-2.5 py-1.5 font-semibold transition ${
+                          item === safePage
+                            ? "border border-cyan-400/60 bg-cyan-400/20 text-cyan-100"
+                            : "border border-white/10 bg-white/[0.03] text-white/70 hover:border-white/25 hover:text-white"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+              </div>
+
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => {
+                  setCurrentPage((p) => Math.min(totalPages, p + 1));
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-medium text-white/80 transition hover:border-cyan-400/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Next →
+              </button>
+            </nav>
+          )}
         </section>
       ) : (
         /* Empty State */

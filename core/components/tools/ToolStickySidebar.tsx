@@ -170,7 +170,7 @@ export default function ToolStickySidebar({
                   <span>GitHub Stars</span>
                 </dt>
                 <dd className="font-mono font-semibold text-amber-300">
-                  {stars.toLocaleString()}
+                  {stars.toLocaleString("en-US")}
                 </dd>
               </div>
             )}
@@ -181,7 +181,7 @@ export default function ToolStickySidebar({
                   <GitFork className="h-3.5 w-3.5 text-white/40" />
                   <span>Forks</span>
                 </dt>
-                <dd className="font-mono text-white/85">{forks.toLocaleString()}</dd>
+                <dd className="font-mono text-white/85">{forks.toLocaleString("en-US")}</dd>
               </div>
             )}
 

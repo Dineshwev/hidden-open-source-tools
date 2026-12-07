@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import Image from "next/image";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { Copy, Check, ExternalLink, ShieldCheck, ArrowRight, Star, Sparkles } from "lucide-react";
+import { getReplacedSaaS } from "@/lib/saas-replacements-map";
 
 type SimpleTool = {
   name: string;
@@ -24,10 +24,20 @@ export default function BadgeGeneratorClient({
   const [selectedSlug, setSelectedSlug] = useState<string>(
     tools[0]?.slug || "supabase"
   );
+  const [badgeStyle, setBadgeStyle] = useState<"verified" | "alternative" | "docker">("verified");
   const [search, setSearch] = useState("");
-  const [copiedFormat, setCopiedFormat] = useState<"markdown" | "html" | null>(
+  const [copiedFormat, setCopiedFormat] = useState<"markdown" | "html" | "pr" | null>(
     null
   );
+
+  // Support deep links like /badge?tool=nocodb without opting /badge out of static ISR
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const paramTool = new URLSearchParams(window.location.search).get("tool")?.trim().toLowerCase();
+    if (!paramTool) return;
+    const found = tools.find((t) => t.slug.toLowerCase() === paramTool);
+    if (found) setSelectedSlug(found.slug);
+  }, [tools]);
 
   const cleanSite = siteUrl.replace(/\/$/, "");
 
@@ -49,14 +59,37 @@ export default function BadgeGeneratorClient({
       .slice(0, 40);
   }, [tools, search]);
 
-  const badgeUrl = `${cleanSite}/api/badge/${activeTool.slug}`;
+  const replacedSaaS = getReplacedSaaS(activeTool.slug, activeTool.category)?.saas || null;
+
+  const badgeQuery =
+    badgeStyle === "alternative" && replacedSaaS
+      ? `?label=${encodeURIComponent("THE CLOUD RAIN")}&text=${encodeURIComponent(`Alternative to ${replacedSaaS}`)}`
+      : badgeStyle === "docker"
+      ? `?label=${encodeURIComponent("THE CLOUD RAIN")}&text=${encodeURIComponent("🐳 Self-Hosted Ready")}`
+      : "";
+
+  const badgeUrl = `${cleanSite}/api/badge/${activeTool.slug}${badgeQuery}`;
+  const previewBadgeUrl = `/api/badge/${activeTool.slug}${badgeQuery}`;
   const toolUrl = `${cleanSite}/tools/${activeTool.slug}`;
 
-  const markdownSnippet = `[![Listed on The Cloud Rain](${badgeUrl})](${toolUrl})`;
-  const htmlSnippet = `<a href="${toolUrl}" target="_blank" rel="noopener noreferrer">\n  <img src="${badgeUrl}" alt="${activeTool.name} on The Cloud Rain" />\n</a>`;
+  const badgeAlt =
+    badgeStyle === "alternative" && replacedSaaS
+      ? `${activeTool.name} — Open-Source ${replacedSaaS} Alternative on The Cloud Rain`
+      : badgeStyle === "docker"
+      ? `${activeTool.name} — Self-Hosted Ready on The Cloud Rain`
+      : `${activeTool.name} — Featured on The Cloud Rain`;
 
-  const handleCopy = async (format: "markdown" | "html") => {
-    const text = format === "markdown" ? markdownSnippet : htmlSnippet;
+  const markdownSnippet = `[![${badgeAlt}](${badgeUrl})](${toolUrl})`;
+  const htmlSnippet = `<a href="${toolUrl}" target="_blank" rel="noopener noreferrer">\n  <img src="${badgeUrl}" alt="${badgeAlt}" />\n</a>`;
+  const prSnippet = `### Add Verified Open-Source Badge\n\nHi maintainers! ${activeTool.name} is featured on [The Cloud Rain](${toolUrl}) with verified license metadata, Docker self-hosting guide, and VPS sizing.\n\nIf you'd like to display the badge in your README:\n\n\`\`\`markdown\n${markdownSnippet}\n\`\`\``;
+
+  const handleCopy = async (format: "markdown" | "html" | "pr") => {
+    const text =
+      format === "markdown"
+        ? markdownSnippet
+        : format === "html"
+        ? htmlSnippet
+        : prSnippet;
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       await navigator.clipboard.writeText(text);
       setCopiedFormat(format);
@@ -86,10 +119,48 @@ export default function BadgeGeneratorClient({
             <div className="rounded-xl border border-white/15 bg-black/60 p-3 shadow-xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={`/api/badge/${activeTool.slug}`}
+                key={previewBadgeUrl}
+                src={previewBadgeUrl}
                 alt={`${activeTool.name} badge`}
                 className="h-8"
               />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setBadgeStyle("verified")}
+                className={`rounded-lg border px-2.5 py-1 font-medium transition ${
+                  badgeStyle === "verified"
+                    ? "border-cyan-400/60 bg-cyan-400/20 text-cyan-200"
+                    : "border-white/10 bg-white/5 text-white/60 hover:text-white"
+                }`}
+              >
+                ★ Verified OSS
+              </button>
+              <button
+                type="button"
+                onClick={() => setBadgeStyle("docker")}
+                className={`rounded-lg border px-2.5 py-1 font-medium transition ${
+                  badgeStyle === "docker"
+                    ? "border-cyan-400/60 bg-cyan-400/20 text-cyan-200"
+                    : "border-white/10 bg-white/5 text-white/60 hover:text-white"
+                }`}
+              >
+                🐳 Self-Hosted Ready
+              </button>
+              {replacedSaaS && (
+                <button
+                  type="button"
+                  onClick={() => setBadgeStyle("alternative")}
+                  className={`rounded-lg border px-2.5 py-1 font-medium transition ${
+                    badgeStyle === "alternative"
+                      ? "border-emerald-400/60 bg-emerald-400/20 text-emerald-200"
+                      : "border-white/10 bg-white/5 text-white/60 hover:text-white"
+                  }`}
+                >
+                  Alternative to {replacedSaaS}
+                </button>
+              )}
             </div>
             <span className="text-[11px] text-white/40">
               Real-time SVG rendered directly by our edge API
@@ -170,6 +241,39 @@ export default function BadgeGeneratorClient({
               )}
             </button>
           </div>
+        </div>
+
+        {/* Maintainer Discussion / PR Outreach Template */}
+        <div className="mt-6 rounded-2xl border border-white/10 bg-black/40 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+              GitHub Discussion / PR Note (1-Click Maintainer Share)
+            </span>
+            <button
+              type="button"
+              onClick={() => handleCopy("pr")}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                copiedFormat === "pr"
+                  ? "border-emerald-400/40 bg-emerald-400/20 text-emerald-300"
+                  : "border-white/15 bg-white/5 text-white/85 hover:bg-white/10"
+              }`}
+            >
+              {copiedFormat === "pr" ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  <span>Copied PR Note!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Copy PR / Discussion Note</span>
+                </>
+              )}
+            </button>
+          </div>
+          <pre className="overflow-x-auto rounded-xl border border-white/10 bg-black/60 p-3.5 font-mono text-xs text-white/75 whitespace-pre-wrap select-all">
+            <code>{prSnippet}</code>
+          </pre>
         </div>
       </section>
 

@@ -652,7 +652,7 @@ export default function ScrapedToolsAdminPanel() {
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/55">
                       <span>Origin: {originBadge.label}</span>
                       <span>Source: {tool.source_site || safeDomainLabel(tool.webpage_url)}</span>
-                      <span>Scraped: {new Date(tool.scraped_at).toLocaleString()}</span>
+                      <span>Scraped: {new Date(tool.scraped_at).toLocaleString("en-US")}</span>
                     </div>
 
                     <a

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdmin } from "@/lib/backend_lib/supabase-server";
+import { cleanSeoTitle, isValidSlug } from "@/lib/seo/metadata-text";
 import { marked } from "marked";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import ShareButton from "@/components/ShareButton";
@@ -13,6 +14,8 @@ import QuickVerdictCard from "@/components/vs/QuickVerdictCard";
 import ComparisonRadarChart from "@/components/vs/ComparisonRadarChart";
 import CostComparisonBarChart from "@/components/vs/CostComparisonBarChart";
 import { VERIFIED_SAAS_PRICING } from "@/lib/pricing-data";
+import { formatCommitFreshness, formatCompactStars, getToolLogoSrc, isHttpUrl } from "@/lib/tool-visuals";
+import { formatLicense } from "@/lib/utils/license";
 
 export const revalidate = 3600;
 const siteUrl = getSiteUrl();
@@ -35,6 +38,8 @@ type ToolLink = {
   name: string;
   slug: string;
   type: "tool" | "alternative";
+  url?: string | null;
+  logo_url?: string | null;
   github_stars?: number | null;
   github_forks?: number | null;
   license?: string | null;
@@ -72,7 +77,7 @@ async function getToolLinks(toolA: string, toolB: string): Promise<ToolLink[]> {
     // 1. Fetch matching open_source_tools with real verified metrics
     const { data: openTools } = await supabase
       .from("open_source_tools")
-      .select("slug, name, github_stars, github_forks, license, language, github_last_commit")
+      .select("slug, name, url, logo_url, github_stars, github_forks, license, language, github_last_commit")
       .or(
         `slug.ilike.${normA},slug.ilike.${normB},slug.ilike.${compactA},slug.ilike.${compactB},name.ilike.${toolA.trim()},name.ilike.${toolB.trim()}`
       );
@@ -86,6 +91,8 @@ async function getToolLinks(toolA: string, toolB: string): Promise<ToolLink[]> {
             name: String(t.name),
             slug: String(t.slug),
             type: "tool",
+            url: t.url ? String(t.url) : null,
+            logo_url: t.logo_url ? String(t.logo_url) : null,
             github_stars: typeof t.github_stars === "number" ? t.github_stars : null,
             github_forks: typeof t.github_forks === "number" ? t.github_forks : null,
             license: t.license ? String(t.license) : null,
@@ -420,10 +427,14 @@ const VS_SEO_OVERRIDES: Record<string, { title: string; description: string }> =
 
 function getSearchTitle(comparison: Comparison): string {
   const override = VS_SEO_OVERRIDES[comparison.slug];
-  if (override) return override.title;
+  if (override) return cleanSeoTitle(override.title, 43);
   const toolA = comparison.tool_a?.trim() || "Tool A";
   const toolB = comparison.tool_b?.trim() || "Tool B";
-  return `${toolA} vs ${toolB} (2026): Self-Hosted vs SaaS Verdict`;
+  const full = `${toolA} vs ${toolB} (2026): Full Comparison`;
+  if (full.length <= 43) return full;
+  const medium = `${toolA} vs ${toolB} (2026) Comparison`;
+  if (medium.length <= 43) return medium;
+  return cleanSeoTitle(`${toolA} vs ${toolB} (2026)`, 43);
 }
 
 function getSearchDescription(comparison: Comparison): string {
@@ -520,17 +531,21 @@ export default async function ComparisonPage({ params }: ComparisonPageProps) {
       .limit(3),
   ]);
 
-  const relatedComparisons = (relatedVsRes.data || []).map((c: any) => ({
-    slug: String(c.slug || ""),
-    tool_a: String(c.tool_a || ""),
-    tool_b: String(c.tool_b || ""),
-  }));
+  const relatedComparisons = (relatedVsRes.data || [])
+    .filter((c: any) => isValidSlug(c?.slug))
+    .map((c: any) => ({
+      slug: String(c.slug).trim(),
+      tool_a: String(c.tool_a || ""),
+      tool_b: String(c.tool_b || ""),
+    }));
 
-  const relatedArticles = (relatedArtsRes.data || []).map((a: any) => ({
-    slug: String(a.slug || ""),
-    tool_name: String(a.tool_name || ""),
-    title: String(a.title || ""),
-  }));
+  const relatedArticles = (relatedArtsRes.data || [])
+    .filter((a: any) => isValidSlug(a?.slug))
+    .map((a: any) => ({
+      slug: String(a.slug).trim(),
+      tool_name: String(a.tool_name || ""),
+      title: String(a.title || ""),
+    }));
 
   const fallbackFaqs = [
     {
@@ -690,13 +705,51 @@ export default async function ComparisonPage({ params }: ComparisonPageProps) {
           </p>
         )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            <span className="inline-flex rounded-full border border-orange-300/30 bg-orange-300/10 px-3 py-1 text-xs font-semibold text-orange-200">
-              {comparison.tool_a}
-            </span>
-            <span className="inline-flex rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs font-semibold text-cyan-200">
-              {comparison.tool_b}
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {(() => {
+              const matchedA = toolLinks.find(
+                (l) => l.type === "tool" && l.name.toLowerCase() === toolA.toLowerCase()
+              );
+              const matchedB = toolLinks.find(
+                (l) => l.type === "tool" && l.name.toLowerCase() === toolB.toLowerCase()
+              );
+              const logoA = getToolLogoSrc(matchedA?.url, matchedA?.logo_url);
+              const logoB = getToolLogoSrc(matchedB?.url, matchedB?.logo_url);
+              const starsA = formatCompactStars(matchedA?.github_stars);
+              const starsB = formatCompactStars(matchedB?.github_stars);
+              return (
+                <>
+                  <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/30 bg-orange-300/10 px-3 py-1 text-xs font-semibold text-orange-200">
+                    {logoA && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={logoA}
+                        alt={`${comparison.tool_a} logo`}
+                        width={16}
+                        height={16}
+                        className="h-4 w-4 rounded object-contain"
+                      />
+                    )}
+                    <span>{comparison.tool_a}</span>
+                    {starsA && <span className="text-amber-300 font-mono">★ {starsA}</span>}
+                  </span>
+                  <span className="inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs font-semibold text-cyan-200">
+                    {logoB && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={logoB}
+                        alt={`${comparison.tool_b} logo`}
+                        width={16}
+                        height={16}
+                        className="h-4 w-4 rounded object-contain"
+                      />
+                    )}
+                    <span>{comparison.tool_b}</span>
+                    {starsB && <span className="text-amber-300 font-mono">★ {starsB}</span>}
+                  </span>
+                </>
+              );
+            })()}
           </div>
 
           <div className="flex items-center gap-2">
@@ -712,6 +765,48 @@ export default async function ComparisonPage({ params }: ComparisonPageProps) {
             />
           </div>
         </div>
+
+        {/* Live Telemetry & Official Citations Strip */}
+        {(toolLinks.some((l) => l.type === "tool") || saasSlugMatch) && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-white/70">
+            {toolLinks
+              .filter((l) => l.type === "tool")
+              .map((l) => {
+                const commitLabel = formatCommitFreshness(l.github_last_commit);
+                return (
+                  <div
+                    key={`meta-${l.slug}`}
+                    className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-1.5"
+                  >
+                    <span className="font-semibold text-white">{l.name}:</span>
+                    {l.license && <span className="font-mono text-white/80">{formatLicense(l.license)}</span>}
+                    {l.language && <span className="text-cyan-200/80">{l.language}</span>}
+                    {commitLabel && <span className="text-emerald-300">Active {commitLabel}</span>}
+                    {isHttpUrl(l.url) && (
+                      <a
+                        href={l.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-cyan-300 underline underline-offset-2 hover:text-cyan-200"
+                      >
+                        Official Site ↗
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            {saasSlugMatch && VERIFIED_SAAS_PRICING[saasSlugMatch]?.saasPricingUrl && (
+              <a
+                href={VERIFIED_SAAS_PRICING[saasSlugMatch].saasPricingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-1.5 text-white/70 hover:border-cyan-400/40 hover:text-cyan-200 transition"
+              >
+                <span>{VERIFIED_SAAS_PRICING[saasSlugMatch].saasName} Official Pricing ↗</span>
+              </a>
+            )}
+          </div>
+        )}
 
         {/* Links to both tool pages & alternatives rendered directly from DB slugs */}
         {toolLinks.length > 0 && (

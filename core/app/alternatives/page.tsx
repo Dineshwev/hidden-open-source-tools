@@ -7,8 +7,8 @@ export const revalidate = 3600;
 const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
-  title: "Best Open-Source SaaS Alternatives (2026 Free & Self-Hosted Directory)",
-  description: "Browse 85+ verified open-source alternatives to Notion, Jira, Datadog, DocuSign, Retool, Postman, Airtable, and Slack. Compare Docker setups, licenses, and $0 self-hosting.",
+  title: "Open-Source SaaS Alternatives (2026)",
+  description: "Browse 85+ verified open-source alternatives to Notion, Jira, Datadog, DocuSign, Retool, Postman, Airtable, and Slack with Docker setups and cost calculators.",
   alternates: { canonical: `${siteUrl}/alternatives` },
   openGraph: {
     title: "Best Open-Source SaaS Alternatives | The Cloud Rain",

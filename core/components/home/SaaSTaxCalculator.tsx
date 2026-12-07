@@ -303,7 +303,7 @@ export default function SaaSTaxCalculator() {
             </p>
             <div className="mt-2 flex items-baseline gap-3">
               <span className="font-display text-4xl sm:text-5xl font-black text-white tracking-tight">
-                ${annualSavings.toLocaleString()}
+                ${annualSavings.toLocaleString("en-US")}
               </span>
               <span className="text-xs text-white/50">/ year saved</span>
             </div>
@@ -320,18 +320,18 @@ export default function SaaSTaxCalculator() {
             <div className="flex items-center justify-between">
               <span className="text-white/60">Current Commercial SaaS:</span>
               <span className="font-semibold text-white/80">
-                ${annualSaasCost.toLocaleString()}/yr
+                ${annualSaasCost.toLocaleString("en-US")}/yr
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-white/60">Self-Hosted VPS Cost:</span>
               <span className="font-semibold text-white/60">
-                ${annualVpsCost.toLocaleString()}/yr
+                ${annualVpsCost.toLocaleString("en-US")}/yr
               </span>
             </div>
             <div className="pt-2 border-t border-white/10 flex items-center justify-between font-bold">
               <span className="text-white">Net Cash Retained:</span>
-              <span className="text-white font-extrabold">+${annualSavings.toLocaleString()}/yr</span>
+              <span className="text-white font-extrabold">+${annualSavings.toLocaleString("en-US")}/yr</span>
             </div>
           </div>
 

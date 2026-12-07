@@ -105,7 +105,7 @@ export default function SavingsCalculator({ saasSlug, saasName }: SavingsCalcula
               </h3>
               {!isOpen && (
                 <span className="hidden sm:inline-block rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                  Save up to ${Math.round(model.defaultUnits * model.unitCostMonthly * 12).toLocaleString()}/yr
+                  Save up to ${Math.round(model.defaultUnits * model.unitCostMonthly * 12).toLocaleString("en-US")}/yr
                 </span>
               )}
             </div>
@@ -143,7 +143,7 @@ export default function SavingsCalculator({ saasSlug, saasName }: SavingsCalcula
                   Your Team Size / Workload
                 </label>
                 <span className="font-mono text-cyan-300 font-bold text-sm">
-                  {units.toLocaleString()} {model.unitName}
+                  {units.toLocaleString("en-US")} {model.unitName}
                 </span>
               </div>
 
@@ -208,12 +208,12 @@ export default function SavingsCalculator({ saasSlug, saasName }: SavingsCalcula
               </p>
               <div className="mt-2 flex items-baseline gap-1">
                 <span className="font-mono text-2xl md:text-3xl font-bold text-rose-200">
-                  ${saasMonthlyTotal.toLocaleString()}
+                  ${saasMonthlyTotal.toLocaleString("en-US")}
                 </span>
                 <span className="text-xs text-rose-300/60 font-mono">/month</span>
               </div>
               <p className="mt-2 text-xs text-white/50">
-                ${saasAnnual.toLocaleString()} / year (Recurring)
+                ${saasAnnual.toLocaleString("en-US")} / year (Recurring)
               </p>
               <span className="mt-3 inline-block rounded-md border border-rose-500/20 bg-rose-500/10 px-2 py-0.5 text-[10px] text-rose-300">
                 {model.saasPricingTier}
@@ -227,12 +227,12 @@ export default function SavingsCalculator({ saasSlug, saasName }: SavingsCalcula
               </p>
               <div className="mt-2 flex items-baseline gap-1">
                 <span className="font-mono text-2xl md:text-3xl font-bold text-cyan-200">
-                  ${selfHostedMonthlyTotal.toLocaleString()}
+                  ${selfHostedMonthlyTotal.toLocaleString("en-US")}
                 </span>
                 <span className="text-xs text-cyan-300/60 font-mono">/month</span>
               </div>
               <p className="mt-2 text-xs text-white/50">
-                ${selfHostedAnnual.toLocaleString()} / year ({currentProviderInfo.name} VPS)
+                ${selfHostedAnnual.toLocaleString("en-US")} / year ({currentProviderInfo.name} VPS)
               </p>
               <span className="mt-3 inline-block rounded-md border border-cyan-500/20 bg-cyan-500/10 px-2 py-0.5 text-[10px] text-cyan-300">
                 {model.openSourceAlternative}
@@ -247,7 +247,7 @@ export default function SavingsCalculator({ saasSlug, saasName }: SavingsCalcula
               </p>
               <div className="mt-2 flex items-baseline gap-1">
                 <span className="font-mono text-2xl md:text-3xl font-bold text-emerald-300">
-                  ${netAnnualSavings.toLocaleString()}
+                  ${netAnnualSavings.toLocaleString("en-US")}
                 </span>
                 <span className="text-xs text-emerald-300/80 font-mono">/year</span>
               </div>

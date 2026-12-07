@@ -241,13 +241,13 @@ function buildAxisScores(toolA: string, toolB: string, toolLinks: ToolLink[]): A
 
   const ecoReason = (() => {
     if (sA.stars && sB.stars) {
-      return `Verified GitHub adoption: ${toolA} has ${sA.stars.toLocaleString()} stars vs ${toolB} with ${sB.stars.toLocaleString()} stars.`;
+      return `Verified GitHub adoption: ${toolA} has ${sA.stars.toLocaleString("en-US")} stars vs ${toolB} with ${sB.stars.toLocaleString("en-US")} stars.`;
     }
     if (sA.stars && saasB) {
-      return `${toolA} has ${sA.stars.toLocaleString()} verified GitHub stars and active community contributors, while ${toolB} has an established commercial integration marketplace.`;
+      return `${toolA} has ${sA.stars.toLocaleString("en-US")} verified GitHub stars and active community contributors, while ${toolB} has an established commercial integration marketplace.`;
     }
     if (sB.stars && saasA) {
-      return `${toolB} has ${sB.stars.toLocaleString()} verified GitHub stars and active community contributors, while ${toolA} has an established commercial integration marketplace.`;
+      return `${toolB} has ${sB.stars.toLocaleString("en-US")} verified GitHub stars and active community contributors, while ${toolA} has an established commercial integration marketplace.`;
     }
     return `Both tools maintain active production ecosystems, documentation, and integration pipelines.`;
   })();
@@ -366,13 +366,13 @@ export default function ComparisonRadarChart({
       icon: Star,
       valA:
         metaA?.github_stars && metaA.github_stars > 0
-          ? `★ ${metaA.github_stars.toLocaleString()} stars`
+          ? `★ ${metaA.github_stars.toLocaleString("en-US")} stars`
           : saasA
             ? "Closed-source cloud"
             : "Verified OSS Repo",
       valB:
         metaB?.github_stars && metaB.github_stars > 0
-          ? `★ ${metaB.github_stars.toLocaleString()} stars`
+          ? `★ ${metaB.github_stars.toLocaleString("en-US")} stars`
           : saasB
             ? "Closed-source cloud"
             : "Verified OSS Repo",

@@ -2,6 +2,7 @@ import { getSiteUrl } from "@/lib/site-url";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAdmin } from "@/lib/backend_lib/supabase-server";
+import { cleanSeoDescription, cleanSeoTitle, isValidSlug } from "@/lib/seo/metadata-text";
 import ArticleMuseumArticleClient, { type ArticleRelatedData } from "@/components/article-museum/ArticleMuseumArticleClient";
 
 type Article = {
@@ -85,18 +86,15 @@ const ARTICLE_SEO_OVERRIDES: Record<string, { title: string; description: string
 };
 
 function getArticleTitle(article: Article): string {
-  return ARTICLE_SEO_OVERRIDES[article.slug]?.title || article.title;
+  return cleanSeoTitle(ARTICLE_SEO_OVERRIDES[article.slug]?.title || article.title, 43);
 }
 
 function getArticleDescription(article: Article): string {
   const override = ARTICLE_SEO_OVERRIDES[article.slug]?.description;
-  if (override) return override;
+  if (override) return cleanSeoDescription(override, 155);
   const raw = (article.mystery_intro || "").replace(/\s+/g, " ").trim();
   if (!raw) return "Deep dive into open source software, architecture, and self-hosting.";
-  if (raw.length <= 160) return raw;
-  const sliced = raw.slice(0, 157);
-  const lastSpace = sliced.lastIndexOf(" ");
-  return `${(lastSpace > 100 ? sliced.slice(0, lastSpace) : sliced).trimEnd()}...`;
+  return cleanSeoDescription(raw, 155);
 }
 
 export async function generateStaticParams() {
@@ -188,23 +186,26 @@ async function getArticleRelatedData(article: Article): Promise<ArticleRelatedDa
     ]);
 
     const rawTool = toolsRes.data?.[0] as any;
-    const tool = rawTool
-      ? {
-          name: String(rawTool.name || ""),
-          slug: String(rawTool.slug || ""),
-          category: rawTool.category ? String(rawTool.category) : null,
-          github_stars: typeof rawTool.github_stars === "number" ? rawTool.github_stars : null,
-          license: rawTool.license ? String(rawTool.license) : null,
-          url: rawTool.url ? String(rawTool.url) : null,
-          language: rawTool.language ? String(rawTool.language) : null,
-        }
-      : null;
+    const tool =
+      rawTool && isValidSlug(rawTool.slug)
+        ? {
+            name: String(rawTool.name || ""),
+            slug: String(rawTool.slug).trim(),
+            category: rawTool.category ? String(rawTool.category) : null,
+            github_stars: typeof rawTool.github_stars === "number" ? rawTool.github_stars : null,
+            license: rawTool.license ? String(rawTool.license) : null,
+            url: rawTool.url ? String(rawTool.url) : null,
+            language: rawTool.language ? String(rawTool.language) : null,
+          }
+        : null;
 
-    const comparisons = (vsRes.data || []).map((c: any) => ({
-      slug: String(c.slug || ""),
-      tool_a: String(c.tool_a || ""),
-      tool_b: String(c.tool_b || ""),
-    }));
+    const comparisons = (vsRes.data || [])
+      .filter((c: any) => isValidSlug(c?.slug))
+      .map((c: any) => ({
+        slug: String(c.slug).trim(),
+        tool_a: String(c.tool_a || ""),
+        tool_b: String(c.tool_b || ""),
+      }));
 
     const matchedAlts: { saas_name: string; saas_slug: string }[] = [];
     for (const alt of altsRes.data || []) {

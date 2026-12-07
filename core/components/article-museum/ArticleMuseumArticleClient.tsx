@@ -19,6 +19,7 @@ import CopyCodeBlock from "@/components/article-museum/CopyCodeBlock";
 import ArchitectureFlowchart from "@/components/tools/ArchitectureFlowchart";
 import VpsSizingEstimator from "@/components/tools/VpsSizingEstimator";
 import { formatLicense } from "@/lib/utils/license";
+import { getToolLogoSrc, isHttpUrl } from "@/lib/tool-visuals";
 
 type Article = {
   id: string;
@@ -153,14 +154,26 @@ export default function ArticleMuseumArticleClient({
             {/* Quick Summary & Specs Card (TL;DR) */}
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300">
-                  Quick Overview &amp; Specs
-                </span>
+                <div className="flex items-center gap-2.5">
+                  {getToolLogoSrc(officialUrl, null) && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={getToolLogoSrc(officialUrl, null) as string}
+                      alt={`${toolName} logo`}
+                      width={28}
+                      height={28}
+                      className="h-7 w-7 rounded-lg border border-white/10 bg-white/5 p-0.5 object-contain"
+                    />
+                  )}
+                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300">
+                    Quick Overview &amp; Specs
+                  </span>
+                </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   {related?.tool?.github_stars && related.tool.github_stars > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-0.5 font-semibold text-amber-300">
                       <Star className="h-3 w-3 fill-amber-300/30 text-amber-300" />
-                      {related.tool.github_stars.toLocaleString()} stars
+                      {related.tool.github_stars.toLocaleString("en-US")} stars
                     </span>
                   )}
                   {related?.tool?.license && (
@@ -248,6 +261,21 @@ export default function ArticleMuseumArticleClient({
                 </ul>
               </nav>
             )}
+            {/* Visual Cover Card */}
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-950/60">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={
+                  isHttpUrl(article.image_url)
+                    ? article.image_url
+                    : `/api/og?title=${encodeURIComponent(article.title)}&subtitle=${encodeURIComponent(firstSentence(article.superpower || article.mystery_intro).slice(0, 110))}&badge=${encodeURIComponent("DEEP DIVE")}&category=${encodeURIComponent(toolName)}`
+                }
+                alt={`${article.title} — architecture and self-hosting overview`}
+                width={1200}
+                height={630}
+                className="h-auto w-full object-cover"
+              />
+            </div>
           </header>
 
           {/* Article Body Sections (Markdown Rendered) */}
@@ -473,6 +501,53 @@ export default function ArticleMuseumArticleClient({
                 </div>
               </div>
             )}
+
+            {/* Authoritative Sources & Official References (E-E-A-T Outbound Citations) */}
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
+              <p className="text-xs uppercase tracking-[0.2em] text-cyan-300/80 font-semibold">
+                Verified References
+              </p>
+              <h3 className="mt-1 font-display text-lg font-bold text-white">
+                Official Sources &amp; Documentation
+              </h3>
+              <div className="mt-3 flex flex-wrap gap-2.5 text-xs">
+                <a
+                  href={
+                    isHttpUrl(officialUrl)
+                      ? officialUrl
+                      : `https://github.com/search?q=${encodeURIComponent(toolName)}&type=repositories`
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 px-3.5 py-2 font-medium text-slate-100 transition hover:border-cyan-400/40 hover:text-cyan-200"
+                >
+                  <span>{isHttpUrl(officialUrl) ? `${toolName} Official Site / Repo` : `Find ${toolName} on GitHub`}</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+                {related?.tool?.license && (
+                  <a
+                    href="https://spdx.org/licenses/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-800/50 px-3.5 py-2 font-medium text-slate-200 transition hover:border-cyan-400/40 hover:text-cyan-200"
+                  >
+                    <span>SPDX License: {formatLicense(related.tool.license)}</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
+                {article.hands_on_code && (
+                  <a
+                    href="https://docs.docker.com/compose/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-800/50 px-3.5 py-2 font-medium text-slate-200 transition hover:border-cyan-400/40 hover:text-cyan-200"
+                  >
+                    <span>Docker Compose Official Docs</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
+              </div>
+            </div>
 
             {related?.moreArticles && related.moreArticles.length > 0 && (
               <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
