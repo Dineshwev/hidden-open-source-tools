@@ -127,28 +127,27 @@ export default async function VSListingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
       <section>
-        <p className="text-xs uppercase tracking-[0.25em] text-cyan-300 font-semibold">Tool Comparisons</p>
-        <h1 className="mt-2 font-display text-4xl text-white md:text-5xl font-bold">Open Source vs SaaS</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-7 text-white/60">
-          Detailed, honest comparisons between open source tools and their popular paid alternatives.
-          Features, pricing, self-hosting difficulty, and a clear verdict — so you can stop researching and start building.
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/85">Tool Comparisons</p>
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl text-white md:text-5xl font-bold tracking-tight">Open Source vs SaaS</h1>
+        <p className="mt-3 max-w-2xl text-sm sm:text-base leading-relaxed text-white/65">
+          Side-by-side comparisons between open-source projects and commercial software.
+          Verified GitHub telemetry, licenses, self-hosting difficulty, and clear developer verdicts.
         </p>
       </section>
 
       <VSListingClient comparisons={comparisons} />
 
-      <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-        <p className="text-xs uppercase tracking-[0.25em] text-white/40">Looking for something else?</p>
-        <h2 className="mt-2 text-xl text-white">Explore more</h2>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Link href="/free-tools" className="rounded-full border border-white/20 px-4 py-2 text-sm text-white/80 hover:border-white/40 transition">
-            Browse all tools
+      <section className="border-t border-white/10 pt-6">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">Explore more</p>
+        <div className="mt-3 flex flex-wrap gap-2.5">
+          <Link href="/free-tools" className="rounded-full border border-white/15 px-4 py-1.5 text-xs font-medium text-white/80 hover:border-white/35 hover:text-white transition">
+            Browse all tools →
           </Link>
-          <Link href="/article-museum" className="rounded-full border border-white/20 px-4 py-2 text-sm text-white/80 hover:border-white/40 transition">
-            Tool deep dives
+          <Link href="/article-museum" className="rounded-full border border-white/15 px-4 py-1.5 text-xs font-medium text-white/80 hover:border-white/35 hover:text-white transition">
+            Tool deep dives →
           </Link>
-          <Link href="/alternatives" className="rounded-full border border-white/20 px-4 py-2 text-sm text-white/80 hover:border-white/40 transition">
-            Alternatives directory
+          <Link href="/alternatives" className="rounded-full border border-white/15 px-4 py-1.5 text-xs font-medium text-white/80 hover:border-white/35 hover:text-white transition">
+            Alternatives directory →
           </Link>
         </div>
       </section>

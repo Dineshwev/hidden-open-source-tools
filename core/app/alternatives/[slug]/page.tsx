@@ -7,12 +7,8 @@ import { cleanSeoDescription, cleanSeoTitle, isValidSlug } from "@/lib/seo/metad
 import Breadcrumbs from "@/components/Breadcrumbs";
 import ShareButton from "@/components/ShareButton";
 import AlternativesStackAction from "@/components/alternatives/AlternativesStackAction";
-import SavingsCalculator from "@/components/pricing/SavingsCalculator";
-import CostComparisonBarChart from "@/components/vs/CostComparisonBarChart";
-import DecisionQuadrantChart from "@/components/alternatives/DecisionQuadrantChart";
-import ToolMatcherQuiz from "@/components/alternatives/ToolMatcherQuiz";
 import { VERIFIED_SAAS_PRICING } from "@/lib/pricing-data";
-import { formatCommitFreshness, formatCompactStars, getSaasLogoSrc, getToolLogoSrc, isHttpUrl } from "@/lib/tool-visuals";
+import { formatCommitFreshness, formatCompactStars, getSaasLogoSrc, getToolLogoSrc, getToolScreenshotSrc, isHttpUrl } from "@/lib/tool-visuals";
 import { formatLicense } from "@/lib/utils/license";
 
 export const revalidate = 3600;
@@ -216,11 +212,28 @@ export default async function AlternativePage({ params }: AlternativePageProps) 
   const c = alt.content;
   const pageUrl = `${siteUrl}/alternatives/${alt.saas_slug}`;
   const verifiedPricing = VERIFIED_SAAS_PRICING[alt.saas_slug] || null;
-  const topPicks = Array.isArray(c.alternatives)
-    ? [...c.alternatives]
-        .sort((a, b) => (Number(b.similarity_score) || 0) - (Number(a.similarity_score) || 0))
-        .slice(0, 3)
-    : [];
+  const saasHomeUrl = (() => {
+    const raw = verifiedPricing?.saasPricingUrl;
+    if (!raw) return null;
+    try {
+      return new URL(raw).origin;
+    } catch {
+      return raw;
+    }
+  })();
+
+  const extractGithubRepoPath = (urlVal?: string | null): string | null => {
+    if (!urlVal || !urlVal.includes("github.com")) return null;
+    try {
+      const parts = new URL(urlVal).pathname.split("/").filter(Boolean);
+      if (parts.length >= 2) {
+        return `${parts[0]}/${parts[1].replace(/\.git$/i, "")}`;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  };
 
   const structuredData = {
     "@context": "https://schema.org",
@@ -298,7 +311,7 @@ export default async function AlternativePage({ params }: AlternativePageProps) 
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-10">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-10">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
@@ -309,298 +322,232 @@ export default async function AlternativePage({ params }: AlternativePageProps) 
         { label: `${alt.saas_name} Alternatives` },
       ]} />
 
-      <section className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 md:p-8">
-        <div className="flex items-center gap-3.5">
-          {getSaasLogoSrc(alt.saas_slug, verifiedPricing?.saasPricingUrl) && (
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/5 p-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={getSaasLogoSrc(alt.saas_slug, verifiedPricing?.saasPricingUrl) as string}
-                alt={`${alt.saas_name} logo`}
-                width={32}
-                height={32}
-                className="h-8 w-8 rounded-lg object-contain"
-              />
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_290px]">
+        <div className="min-w-0 space-y-8">
+      {/* ── Flat Editorial Hero (No Bulging Box, No Pricing Calculator) ── */}
+      <section className="space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            {getSaasLogoSrc(alt.saas_slug, verifiedPricing?.saasPricingUrl) && (
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#14171c] p-1.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={getSaasLogoSrc(alt.saas_slug, verifiedPricing?.saasPricingUrl) as string}
+                  alt={`${alt.saas_name} logo`}
+                  width={32}
+                  height={32}
+                  className="h-8 w-8 rounded-lg object-contain"
+                />
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-300/80">
+                Open Source Alternatives
+              </p>
+              <h1 className="mt-0.5 font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white">
+                Best Open Source Alternatives to {alt.saas_name}
+              </h1>
             </div>
-          )}
-          <div>
-            <p className="text-xs uppercase tracking-[0.25em] text-white/40">Open Source Alternatives</p>
-            <h1 className="mt-1 font-display text-3xl text-white md:text-5xl">
-              Best Open Source Alternatives to {alt.saas_name}
-            </h1>
+          </div>
+          <div className="shrink-0 pt-1">
+            <ShareButton
+              title={`Best Open Source Alternatives to ${alt.saas_name} | The Cloud Rain`}
+              url={`${siteUrl}/alternatives/${alt.saas_slug}`}
+            />
           </div>
         </div>
-        <p className="mt-4 text-sm leading-7 text-white/60">{c.intro}</p>
 
-        {/* Fact Pills Strip & Share */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 font-semibold text-cyan-200">
-              ✓ {c.alternatives?.length || 0} Open Source Alternatives
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 font-semibold text-emerald-300">
-              ✓ Self-Hostable via Docker
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-white/70">
-              ✓ SPDX Verified Licenses
-            </span>
+        <p className="text-sm sm:text-base leading-relaxed text-white/70">{c.intro}</p>
+
+        {/* Human Author & Editorial Audit Byline */}
+        <div className="flex flex-wrap items-center gap-3 text-xs text-white/50">
+          <div className="flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-white/10 text-[10px] font-bold text-white">
+            DR
           </div>
-
-          <ShareButton
-            title={`Best Open Source Alternatives to ${alt.saas_name} | The Cloud Rain`}
-            url={`${siteUrl}/alternatives/${alt.saas_slug}`}
-          />
-        </div>
-
-        {/* Above-the-Fold 1-Year SaaS-Exit Cost & VPS Snapshot */}
-        {verifiedPricing && (() => {
-          const saasAnnual = Math.round(verifiedPricing.unitCostMonthly * verifiedPricing.defaultUnits * 12);
-          const vpsAnnual = Math.round((verifiedPricing.vpsCostHetzner + verifiedPricing.backupCostMonthly) * 12);
-          const savingsAnnual = Math.max(0, saasAnnual - vpsAnnual);
-          return (
-            <div className="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-emerald-400/20 bg-emerald-950/20 p-4 sm:grid-cols-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50">
-                  {alt.saas_name} ({verifiedPricing.defaultUnits} {verifiedPricing.unitName})
-                </p>
-                <p className="mt-1 font-display text-xl font-bold text-rose-300">
-                  ${saasAnnual.toLocaleString("en-US")}/yr
-                </p>
-                <a
-                  href={verifiedPricing.saasPricingUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[11px] text-white/50 underline underline-offset-2 hover:text-white/80"
-                >
-                  {verifiedPricing.saasPricingTier} ↗
-                </a>
-              </div>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50">
-                  Self-Hosted VPS + Backups
-                </p>
-                <p className="mt-1 font-display text-xl font-bold text-cyan-200">
-                  ~${vpsAnnual.toLocaleString("en-US")}/yr
-                </p>
-                <p className="text-[11px] text-white/55">{verifiedPricing.vpsSpec}</p>
-              </div>
-              <div className="flex flex-col justify-between">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/80">
-                    Est. 1-Year Savings
-                  </p>
-                  <p className="mt-1 font-display text-xl font-bold text-emerald-300">
-                    ${savingsAnnual.toLocaleString("en-US")}/yr
-                  </p>
-                </div>
-                <a
-                  href="#cost-savings"
-                  className="mt-1 inline-flex text-xs font-semibold text-cyan-300 hover:text-cyan-200"
-                >
-                  Customize team size →
-                </a>
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* Quick Jump Anchors */}
-        <div className="mt-4 flex flex-wrap items-center gap-1.5 pt-3 border-t border-white/5 text-xs">
-          <span className="text-white/40 mr-1 text-[11px] uppercase tracking-wider font-semibold">Jump to:</span>
-          {c.alternatives && c.alternatives.length > 0 && (
-            <a
-              href="#comparison-matrix"
-              className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-white/70 hover:border-cyan-400/40 hover:text-cyan-200 transition"
-            >
-              📊 Comparison Matrix
-            </a>
-          )}
-          <a
-            href="#cost-savings"
-            className="rounded-lg border border-emerald-400/20 bg-emerald-400/5 px-2.5 py-1 text-emerald-300/80 hover:border-emerald-400/40 hover:text-emerald-200 transition"
-          >
-            💰 Cost Savings
-          </a>
-          <a
-            href="#why-switch"
-            className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-white/70 hover:border-cyan-400/40 hover:text-cyan-200 transition"
-          >
-            💡 Why Switch
-          </a>
-          <a
-            href="#top-alternatives"
-            className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-white/70 hover:border-cyan-400/40 hover:text-cyan-200 transition"
-          >
-            ⭐ Top Alternatives ({c.alternatives?.length || 0})
-          </a>
-          {c.migration_tips && (
-            <a
-              href="#migration-tips"
-              className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-white/70 hover:border-cyan-400/40 hover:text-cyan-200 transition"
-            >
-              🚀 Migration Tips
-            </a>
-          )}
-          {c.faq && c.faq.length > 0 && (
-            <a
-              href="#faq"
-              className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-white/70 hover:border-cyan-400/40 hover:text-cyan-200 transition"
-            >
-              ❓ FAQs
-            </a>
-          )}
+          <span>
+            Curated by{" "}
+            <Link href="/about" className="font-medium text-white/85 hover:text-white underline underline-offset-2 decoration-white/25">
+              Dinesh Regar
+            </Link>{" "}
+            · {c.alternatives?.length || 0} Verified Open-Source Tools ·{" "}
+            <Link href="/about#methodology" className="hover:text-white underline underline-offset-2 decoration-white/20">
+              Methodology
+            </Link>
+          </span>
         </div>
       </section>
 
-      {/* ── Top Picks Summary Strip (Instant 3-Second Shortlist) ── */}
-      {topPicks.length >= 2 && (
-        <section aria-label={`Top ${alt.saas_name} replacement picks`} className="space-y-3">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-cyan-300/90">
-              Quick Shortlist
-            </p>
-            <span className="text-xs text-slate-400">
-              Ranked by feature parity &amp; self-hosting fit
-            </span>
-          </div>
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
-            {topPicks.map((pick, idx) => {
-              const pSlug = String(pick.slug || "").toLowerCase().trim();
-              const dbMeta = getToolMeta(pSlug, pick.name);
-              const isInternal = approvedSlugs.has(pSlug);
-              const href = isInternal
-                ? `/tools/${pSlug}`
-                : dbMeta?.url || pick.url || `https://github.com/search?q=${encodeURIComponent(pick.name)}`;
-              const logoSrc = getToolLogoSrc(dbMeta?.url || pick.url, dbMeta?.logo_url);
-              const starsLabel = formatCompactStars(dbMeta?.github_stars ?? pick.github_stars);
-              const badge =
-                idx === 0
-                  ? { label: "#1 Closest Match", cls: "border-emerald-400/30 bg-emerald-400/10 text-emerald-300" }
-                  : idx === 1
-                    ? { label: "#2 Runner-Up", cls: "border-cyan-400/30 bg-cyan-400/10 text-cyan-200" }
-                    : { label: "#3 Strong Alternative", cls: "border-slate-700 bg-slate-800/80 text-slate-200" };
-              const score = Math.min(100, Math.max(10, Number(pick.similarity_score) || 75));
+      {/* ── Top Alternatives (With Live Screenshots & Flat Editorial Layout) ── */}
+      <section id="top-alternatives" className="space-y-8 border-t border-white/10 pt-6 scroll-mt-20">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-2xl font-bold text-white">
+            Top {alt.saas_name} Alternatives
+          </h2>
+          {c.alternatives && c.alternatives.length > 0 && (
+            <AlternativesStackAction saasName={alt.saas_name} tools={c.alternatives} />
+          )}
+        </div>
 
-              return (
-                <div
-                  key={pick.slug || pick.name}
-                  className="flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-4"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${badge.cls}`}>
-                        {badge.label}
-                      </span>
-                      <span className="text-xs font-bold text-emerald-300">{score}% fit</span>
-                    </div>
-                    <div className="mt-2.5 flex items-center gap-2.5">
-                      {logoSrc && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={logoSrc}
-                          alt={`${pick.name} logo`}
-                          width={28}
-                          height={28}
-                          loading="lazy"
-                          className="h-7 w-7 shrink-0 rounded-lg border border-white/10 bg-white/5 p-0.5 object-contain"
-                        />
-                      )}
-                      <h2 className="font-display text-lg font-bold text-white truncate">
-                        {pick.name}
-                      </h2>
-                    </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-300 line-clamp-2">
-                      {pick.best_for || pick.tagline}
-                    </p>
-                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400"
-                        style={{ width: `${score}%` }}
+        {c.alternatives?.map((tool, i) => {
+          const toolSlug = String(tool.slug || "").toLowerCase().trim();
+          const dbMeta = getToolMeta(toolSlug, tool.name);
+          const isInternal = approvedSlugs.has(toolSlug);
+          const externalUrl = isHttpUrl(dbMeta?.url)
+            ? dbMeta.url
+            : isHttpUrl(tool.url)
+            ? tool.url
+            : null;
+          const href = isInternal
+            ? `/tools/${toolSlug}`
+            : externalUrl || `https://github.com/search?q=${encodeURIComponent(tool.name)}`;
+          const logoSrc = getToolLogoSrc(externalUrl, dbMeta?.logo_url);
+          const repoPath = extractGithubRepoPath(externalUrl);
+          const screenshot = getToolScreenshotSrc(toolSlug, repoPath);
+          const starsLabel = formatCompactStars(dbMeta?.github_stars ?? tool.github_stars);
+          const commitLabel = formatCommitFreshness(dbMeta?.github_last_commit);
+          const licenseLabel = dbMeta?.license ? formatLicense(dbMeta.license) : tool.license;
+
+          return (
+            <article
+              key={tool.slug || tool.name}
+              id={`alt-${toolSlug || i}`}
+              className={`scroll-mt-24 space-y-4 ${i > 0 ? "border-t border-white/10 pt-8" : ""}`}
+            >
+              {/* Header Row: #Rank + Logo + Name + Stars + Match */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="font-mono text-sm font-semibold text-white/40">#{i + 1}</span>
+                  {logoSrc && (
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#14171c] p-1">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={logoSrc}
+                        alt={`${tool.name} logo`}
+                        width={24}
+                        height={24}
+                        loading="lazy"
+                        className="h-6 w-6 rounded object-contain"
                       />
                     </div>
-                  </div>
-                  <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-800 pt-2.5 text-xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      {starsLabel && (
-                        <span className="inline-flex shrink-0 items-center rounded-full border border-amber-400/25 bg-amber-400/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
-                          ★ {starsLabel}
-                        </span>
-                      )}
-                      <span className="font-mono text-slate-400 truncate max-w-[100px]">
-                        {dbMeta?.license ? formatLicense(dbMeta.license) : pick.license}
-                      </span>
-                    </div>
-                    <Link
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="shrink-0 font-semibold text-cyan-300 hover:text-cyan-200 transition"
-                    >
-                      {isInternal ? "Specs →" : "Visit ↗"}
-                    </Link>
-                  </div>
+                  )}
+                  <Link
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-display text-xl font-bold text-white transition hover:text-sky-300 truncate"
+                  >
+                    {tool.name}
+                  </Link>
+                  {starsLabel && (
+                    <span className="font-mono text-xs text-amber-300">
+                      ★ {starsLabel}
+                    </span>
+                  )}
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
 
-      {/* ── Interactive 2x2 Decision Quadrant Chart & 2-Click Matcher Quiz ── */}
-      {Array.isArray(c.alternatives) && c.alternatives.length >= 2 && (() => {
-        const mappedTools = c.alternatives.map((t) => {
-          const tSlug = String(t.slug || "").toLowerCase().trim();
-          const isInternal = approvedSlugs.has(tSlug);
-          return {
-            name: t.name,
-            slug: tSlug || t.name.toLowerCase(),
-            tagline: t.tagline || "",
-            best_for: t.best_for || "",
-            license: t.license || "Open Source",
-            similarity_score: Number(t.similarity_score) || 75,
-            href: isInternal
-              ? `/tools/${tSlug}`
-              : t.url || `https://github.com/search?q=${encodeURIComponent(t.name)}`,
-            isInternal,
-          };
-        });
-        return (
-          <>
-            <DecisionQuadrantChart saasName={alt.saas_name} tools={mappedTools} />
-            <ToolMatcherQuiz saasName={alt.saas_name} tools={mappedTools} />
-          </>
-        );
-      })()}
+                <span className="font-mono text-xs font-semibold text-emerald-300">
+                  {tool.similarity_score}% match
+                </span>
+              </div>
 
-      {/* ── Concrete Comparison Matrix Table (Featured Snippet & AI Overview Anchor) ── */}
+              <p className="text-sm text-white/80">{tool.tagline}</p>
+
+              {/* Real Product UI Screenshot (only rendered when a real capture exists — no placeholder boxes) */}
+              {screenshot?.isRealUi && (
+                <Link
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group block overflow-hidden rounded-2xl border border-white/10 bg-[#111318]"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={screenshot.src}
+                    alt={`${tool.name} live interface screenshot`}
+                    width={1280}
+                    height={720}
+                    loading="lazy"
+                    className="h-auto w-full object-cover transition duration-300 group-hover:scale-[1.01]"
+                  />
+                </Link>
+              )}
+
+              <p className="text-sm leading-relaxed text-white/65">{tool.description}</p>
+
+              {/* Compact Inline Metadata Specs */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-white/55">
+                {licenseLabel && (
+                  <span>
+                    License: <strong className="font-mono font-medium text-white/85">{licenseLabel}</strong>
+                  </span>
+                )}
+                {dbMeta?.language && (
+                  <span>
+                    Language: <strong className="font-mono font-medium text-white/85">{dbMeta.language}</strong>
+                  </span>
+                )}
+                {commitLabel && (
+                  <span className="text-emerald-300/90">
+                    Active · {commitLabel}
+                  </span>
+                )}
+                {tool.best_for && (
+                  <span>
+                    Best for: <span className="text-white/75">{tool.best_for}</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Clean CTA Buttons */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Link
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-300"
+                >
+                  {isInternal ? `View ${tool.name} Specs & Docker →` : `Visit ${tool.name} ↗`}
+                </Link>
+                {isInternal && externalUrl && (
+                  <a
+                    href={externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#14171c] px-3.5 py-2 text-xs font-medium text-white/80 transition hover:border-white/30 hover:text-white"
+                  >
+                    Official Site ↗
+                  </a>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </section>
+
+      {/* ── Flat Comparison Matrix Table ── */}
       {c.alternatives && c.alternatives.length > 0 && (
-        <section id="comparison-matrix" className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 overflow-hidden scroll-mt-20">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-            <div>
-              <h2 className="text-lg font-semibold text-white">At a Glance: {alt.saas_name} Alternatives</h2>
-              <p className="text-xs text-white/50">Verified open-source software with self-hosted Docker support.</p>
-            </div>
-            <div className="flex items-center gap-3 shrink-0">
-              <AlternativesStackAction saasName={alt.saas_name} tools={c.alternatives} />
-              <Link href="/about#methodology" className="text-xs text-cyan-300/80 hover:text-cyan-200 transition">
-                Methodology →
-              </Link>
-            </div>
+        <section id="comparison-matrix" className="border-t border-white/10 pt-6 overflow-hidden scroll-mt-20">
+          <div className="mb-4">
+            <h2 className="font-display text-xl font-bold text-white">
+              At a Glance: {alt.saas_name} Alternatives
+            </h2>
+            <p className="mt-1 text-xs text-white/50">
+              Verified open-source projects with self-hosted Docker support.
+            </p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-white/70">
               <thead>
-                <tr className="border-b border-white/10 text-white/40 uppercase tracking-wider font-semibold">
+                <tr className="border-b border-white/10 text-white/45 uppercase tracking-wider font-semibold">
                   <th className="py-2.5 pr-4">Software</th>
                   <th className="py-2.5 px-4">GitHub Stars</th>
-                  <th className="py-2.5 px-4">Deployment</th>
                   <th className="py-2.5 px-4">License</th>
                   <th className="py-2.5 px-4">Best For</th>
                   <th className="py-2.5 px-4">Match</th>
-                  <th className="py-2.5 pl-4">Review</th>
+                  <th className="py-2.5 pl-4">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-white/[0.06]">
                 {c.alternatives.map((t) => {
                   const tSlug = String(t.slug || "").toLowerCase().trim();
                   const dbMeta = getToolMeta(tSlug, t.name);
@@ -630,7 +577,6 @@ export default async function AlternativePage({ params }: AlternativePageProps) 
                       <td className="py-3 px-4 font-mono text-amber-300">
                         {starsLabel ? `★ ${starsLabel}` : "—"}
                       </td>
-                      <td className="py-3 px-4 font-mono text-cyan-200">🐳 Docker / Self-Host</td>
                       <td className="py-3 px-4 font-mono text-white/80">
                         {dbMeta?.license ? formatLicense(dbMeta.license) : t.license}
                       </td>
@@ -641,9 +587,9 @@ export default async function AlternativePage({ params }: AlternativePageProps) 
                           href={href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-cyan-300 hover:text-cyan-200 font-semibold underline underline-offset-2"
+                          className="text-sky-300 hover:text-sky-200 font-semibold underline underline-offset-2"
                         >
-                          {isInternal ? "Details →" : "Visit Site ↗"}
+                          {isInternal ? "Specs →" : "Visit ↗"}
                         </Link>
                       </td>
                     </tr>
@@ -655,154 +601,47 @@ export default async function AlternativePage({ params }: AlternativePageProps) 
         </section>
       )}
 
-      {/* ── Verified Annual Cost Comparison Bar Chart ── */}
-      {verifiedPricing && (
-        <CostComparisonBarChart
-          pricing={verifiedPricing}
-          openSourceToolName={topPicks[0]?.name || verifiedPricing.openSourceAlternative}
-        />
+      {/* ── Flat Editorial Sections (Why Switch, Migration Tips, FAQs, Conclusion) ── */}
+      {c.why_alternatives && (
+        <section id="why-switch" className="border-t border-white/10 pt-6 scroll-mt-20">
+          <h2 className="font-display text-xl font-bold text-white">
+            Why look for {alt.saas_name} alternatives?
+          </h2>
+          <p className="mt-2.5 text-sm leading-7 text-white/65">{c.why_alternatives}</p>
+        </section>
       )}
 
-      {/* ── Verified Self-Hosted vs. SaaS Cost Savings Calculator ── */}
-      <section id="cost-savings" className="scroll-mt-20">
-        <SavingsCalculator saasSlug={alt.saas_slug} saasName={alt.saas_name} />
-      </section>
-
-      <section id="why-switch" className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 md:p-8 scroll-mt-20">
-        <h2 className="text-xl text-white">Why look for {alt.saas_name} alternatives?</h2>
-        <p className="mt-3 text-sm leading-7 text-white/60">{c.why_alternatives}</p>
-      </section>
-
-      <section id="top-alternatives" className="space-y-4 scroll-mt-20">
-        <h2 className="text-2xl text-white">Top Alternatives</h2>
-        {c.alternatives?.map((tool, i) => {
-          const toolSlug = String(tool.slug || "").toLowerCase().trim();
-          const dbMeta = getToolMeta(toolSlug, tool.name);
-          const isInternal = approvedSlugs.has(toolSlug);
-          const externalUrl = isHttpUrl(dbMeta?.url)
-            ? dbMeta.url
-            : isHttpUrl(tool.url)
-            ? tool.url
-            : null;
-          const href = isInternal
-            ? `/tools/${toolSlug}`
-            : externalUrl || `https://github.com/search?q=${encodeURIComponent(tool.name)}`;
-          const logoSrc = getToolLogoSrc(externalUrl, dbMeta?.logo_url);
-          const starsLabel = formatCompactStars(dbMeta?.github_stars ?? tool.github_stars);
-          const commitLabel = formatCommitFreshness(dbMeta?.github_last_commit);
-          const licenseLabel = dbMeta?.license ? formatLicense(dbMeta.license) : tool.license;
-
-          return (
-            <div key={tool.slug || tool.name} className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs font-semibold text-slate-400">#{i + 1}</span>
-                      {logoSrc && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={logoSrc}
-                          alt={`${tool.name} logo`}
-                          width={32}
-                          height={32}
-                          loading="lazy"
-                          className="h-8 w-8 shrink-0 rounded-lg border border-white/10 bg-white/5 p-1 object-contain"
-                        />
-                      )}
-                      <h3 className="text-lg font-semibold text-white">{tool.name}</h3>
-                      {starsLabel && (
-                        <span className="inline-flex items-center rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-0.5 text-xs font-semibold text-amber-300">
-                          ★ {starsLabel}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-800">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400"
-                          style={{ width: `${Math.min(100, Math.max(10, Number(tool.similarity_score) || 75))}%` }}
-                        />
-                      </div>
-                      <span className="inline-flex rounded-full border border-emerald-300/30 bg-emerald-300/10 px-2 py-0.5 text-xs font-semibold text-emerald-300">
-                        {tool.similarity_score}% match
-                      </span>
-                    </div>
-                  </div>
-                  <p className="mt-2 text-sm text-slate-300">{tool.tagline}</p>
-                  <p className="mt-3 text-sm leading-6 text-slate-200/85">{tool.description}</p>
-                  <div className="mt-3 flex flex-wrap gap-2.5 text-xs text-slate-400">
-                    <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-cyan-200">🐳 Docker / Self-Host</span>
-                    {licenseLabel && (
-                      <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-slate-200">📄 {licenseLabel}</span>
-                    )}
-                    {dbMeta?.language && (
-                      <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-slate-300">💻 {dbMeta.language}</span>
-                    )}
-                    {commitLabel && (
-                      <span className="rounded-md border border-emerald-400/20 bg-emerald-400/5 px-2 py-0.5 text-emerald-300">
-                        ✓ Active · {commitLabel}
-                      </span>
-                    )}
-                    {tool.best_for && (
-                      <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5">🎯 {tool.best_for}</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                <Link
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex rounded-full border border-cyan-400/35 bg-cyan-400/10 px-4 py-2 text-sm font-medium text-cyan-200 hover:bg-cyan-400/20 transition"
-                >
-                  {isInternal ? `View ${tool.name} Docker & Specs →` : `Visit ${tool.name} ↗`}
-                </Link>
-                {isInternal && externalUrl && (
-                  <a
-                    href={externalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex rounded-full border border-white/15 px-4 py-2 text-sm text-white/75 hover:border-white/35 hover:text-white transition"
-                  >
-                    Official Repo / Site ↗
-                  </a>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </section>
-
-      <section id="migration-tips" className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 md:p-8 scroll-mt-20">
-        <h2 className="text-xl text-white">Migration Tips</h2>
-        <p className="mt-3 text-sm leading-7 text-white/60">{c.migration_tips}</p>
-      </section>
+      {c.migration_tips && (
+        <section id="migration-tips" className="border-t border-white/10 pt-6 scroll-mt-20">
+          <h2 className="font-display text-xl font-bold text-white">Migration Tips</h2>
+          <p className="mt-2.5 text-sm leading-7 text-white/65">{c.migration_tips}</p>
+        </section>
+      )}
 
       {c.faq && c.faq.length > 0 && (
-        <section id="faq" className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 md:p-8 scroll-mt-20">
-          <h2 className="text-xl text-white">Frequently Asked Questions</h2>
+        <section id="faq" className="border-t border-white/10 pt-6 scroll-mt-20">
+          <h2 className="font-display text-xl font-bold text-white">Frequently Asked Questions</h2>
           <div className="mt-4 space-y-4">
             {c.faq.map((item, i) => (
-              <div key={i} className="border-b border-white/10 pb-4 last:border-0">
+              <div key={i} className="border-b border-white/[0.08] pb-4 last:border-0">
                 <h3 className="text-sm font-semibold text-white">{item.q}</h3>
-                <p className="mt-2 text-sm leading-6 text-white/60">{item.a}</p>
+                <p className="mt-1.5 text-sm leading-6 text-white/65">{item.a}</p>
               </div>
             ))}
           </div>
         </section>
       )}
 
-      <section className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 md:p-8">
-        <h2 className="text-xl text-white">Conclusion</h2>
-        <p className="mt-3 text-sm leading-7 text-white/60">{c.conclusion}</p>
-      </section>
+      {c.conclusion && (
+        <section className="border-t border-white/10 pt-6">
+          <h2 className="font-display text-xl font-bold text-white">Conclusion</h2>
+          <p className="mt-2.5 text-sm leading-7 text-white/65">{c.conclusion}</p>
+        </section>
+      )}
 
       {relatedComparisons.length > 0 && (
-        <section className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 md:p-8">
-          <p className="text-xs uppercase tracking-[0.25em] text-cyan-300/80">Head-to-Head</p>
-          <h2 className="mt-2 font-display text-2xl text-white">
+        <section className="border-t border-white/10 pt-6">
+          <h2 className="font-display text-xl font-bold text-white">
             {alt.saas_name} Head-to-Head Comparisons
           </h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -810,10 +649,10 @@ export default async function AlternativePage({ params }: AlternativePageProps) 
               <Link
                 key={comp.slug}
                 href={`/vs/${comp.slug}`}
-                className="group flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-sm font-medium text-white/85 transition hover:border-cyan-400/40 hover:text-cyan-200"
+                className="group flex items-center justify-between rounded-xl border border-white/10 bg-[#14171c] px-4 py-3 text-sm font-medium text-white/85 transition hover:border-white/25 hover:text-white"
               >
                 <span>{comp.tool_a} vs {comp.tool_b}</span>
-                <span className="text-cyan-300 group-hover:translate-x-0.5 transition-transform">→</span>
+                <span className="text-sky-300 group-hover:translate-x-0.5 transition-transform">→</span>
               </Link>
             ))}
           </div>
@@ -821,22 +660,21 @@ export default async function AlternativePage({ params }: AlternativePageProps) 
       )}
 
       {relatedArticles.length > 0 && (
-        <section className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 md:p-8">
-          <p className="text-xs uppercase tracking-[0.25em] text-white/40">Article Museum</p>
-          <h2 className="mt-2 font-display text-2xl text-white">
-            Related {alt.saas_name} Replacement Guides
+        <section className="border-t border-white/10 pt-6">
+          <h2 className="font-display text-xl font-bold text-white">
+            Related {alt.saas_name} Deep Dives
           </h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             {relatedArticles.map((art) => (
               <Link
                 key={art.slug}
                 href={`/article-museum/${art.slug}`}
-                className="group rounded-xl border border-white/10 bg-white/[0.02] p-4 transition hover:border-cyan-400/40"
+                className="group rounded-xl border border-white/10 bg-[#14171c] p-4 transition hover:border-white/25"
               >
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300">
                   {art.tool_name}
                 </span>
-                <p className="mt-1 text-xs font-semibold leading-snug text-white group-hover:text-cyan-200 line-clamp-2">
+                <p className="mt-1 text-xs font-semibold leading-snug text-white group-hover:text-sky-200 line-clamp-2">
                   {art.title}
                 </p>
               </Link>
@@ -845,24 +683,129 @@ export default async function AlternativePage({ params }: AlternativePageProps) 
         </section>
       )}
 
-      <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-        <p className="text-xs uppercase tracking-[0.25em] text-white/40">Explore more</p>
-        <h2 className="mt-2 text-xl text-white">Keep discovering</h2>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Link href="/alternatives" className="rounded-full border border-white/20 px-4 py-2 text-sm text-white/80 hover:border-white/40 transition">
-            More alternatives
+      <section className="border-t border-white/10 pt-6">
+        <div className="flex flex-wrap gap-2.5">
+          <Link href="/alternatives" className="rounded-lg border border-white/15 bg-[#14171c] px-3.5 py-2 text-xs font-medium text-white/80 hover:border-white/30 hover:text-white transition">
+            All SaaS Alternatives →
           </Link>
-          <Link href="/best-free-developer-tools" className="rounded-full border border-white/20 px-4 py-2 text-sm text-white/80 hover:border-white/40 transition">
-            Best Free Developer Tools
+          <Link href="/vs" className="rounded-lg border border-white/15 bg-[#14171c] px-3.5 py-2 text-xs font-medium text-white/80 hover:border-white/30 hover:text-white transition">
+            Tool Comparisons →
           </Link>
-          <Link href="/vs" className="rounded-full border border-white/20 px-4 py-2 text-sm text-white/80 hover:border-white/40 transition">
-            Tool comparisons
-          </Link>
-          <Link href="/free-tools" className="rounded-full border border-white/20 px-4 py-2 text-sm text-white/80 hover:border-white/40 transition">
-            Browse all tools
+          <Link href="/free-tools" className="rounded-lg border border-white/15 bg-[#14171c] px-3.5 py-2 text-xs font-medium text-white/80 hover:border-white/30 hover:text-white transition">
+            Browse All Tools →
           </Link>
         </div>
       </section>
+        </div>
+
+        {/* Sticky Editorial Right Rail */}
+        <aside aria-label={`${alt.saas_name} overview and jump list`} className="hidden lg:block">
+          <div className="sticky top-24 space-y-4">
+            {/* Commercial SaaS Summary Card */}
+            <div className="rounded-2xl border border-white/10 bg-[#14171c] p-5 space-y-3.5">
+              <div className="flex items-center gap-3">
+                {getSaasLogoSrc(alt.saas_slug, verifiedPricing?.saasPricingUrl) && (
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 p-1.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={getSaasLogoSrc(alt.saas_slug, verifiedPricing?.saasPricingUrl) as string}
+                      alt={`${alt.saas_name} logo`}
+                      width={26}
+                      height={26}
+                      className="h-6 w-6 rounded object-contain"
+                    />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">
+                    Replacing SaaS
+                  </p>
+                  <p className="truncate font-display text-base font-bold text-white">
+                    {alt.saas_name}
+                  </p>
+                </div>
+              </div>
+              {alt.saas_description && (
+                <p className="text-xs leading-relaxed text-white/60 line-clamp-3">
+                  {alt.saas_description}
+                </p>
+              )}
+              {saasHomeUrl && (
+                <a
+                  href={saasHomeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-center rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-neutral-950 transition hover:bg-neutral-200"
+                >
+                  Visit {alt.saas_name} ↗
+                </a>
+              )}
+            </div>
+
+            {/* Quick-Jump Alternatives List */}
+            {Array.isArray(c.alternatives) && c.alternatives.length > 0 && (
+              <nav
+                aria-label="Alternatives quick jump"
+                className="rounded-2xl border border-white/10 bg-[#14171c] p-4 space-y-2"
+              >
+                <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                  Top {c.alternatives.length} Alternatives
+                </p>
+                <ul className="space-y-1">
+                  {c.alternatives.map((tool, i) => {
+                    const slugKey = String(tool.slug || "").toLowerCase().trim();
+                    const dbMeta = getToolMeta(slugKey, tool.name);
+                    const iconSrc = getToolLogoSrc(dbMeta?.url || tool.url, dbMeta?.logo_url);
+                    return (
+                      <li key={`rail-${tool.slug || i}`}>
+                        <a
+                          href={`#alt-${slugKey || i}`}
+                          className="flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs text-white/75 transition hover:bg-white/[0.06] hover:text-white"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            {iconSrc && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={iconSrc}
+                                alt=""
+                                width={18}
+                                height={18}
+                                className="h-4.5 w-4.5 shrink-0 rounded object-contain"
+                              />
+                            )}
+                            <span className="truncate font-medium">{tool.name}</span>
+                          </span>
+                          <span className="shrink-0 font-mono text-[11px] text-emerald-300/90">
+                            {tool.similarity_score}%
+                          </span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </nav>
+            )}
+
+            {/* Partner / Sponsor Slot */}
+            <div className="rounded-2xl border border-white/10 bg-[#14171c] p-4 space-y-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">
+                Building an Alternative?
+              </p>
+              <p className="text-xs leading-relaxed text-white/60">
+                Get listed in our {alt.saas_name} alternatives matrix or sponsor this hub.
+              </p>
+              <div className="flex items-center gap-3 pt-1 text-xs">
+                <Link href="/upload" className="font-medium text-white hover:text-sky-300 underline underline-offset-2">
+                  Submit Tool
+                </Link>
+                <Link href="/sponsor" className="text-white/55 hover:text-white transition">
+                  Sponsor →
+                </Link>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

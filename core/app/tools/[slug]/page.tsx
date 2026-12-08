@@ -13,18 +13,24 @@ import { isNonContainerizedTool } from "@/lib/docker-specs";
 import { resolveCategorySlug } from "@/lib/categories";
 import DockerQuickstart from "@/components/tools/DockerQuickstart";
 import ToolDetailActions from "@/components/tools/ToolDetailActions";
-import MaintainerBadgeCard from "@/components/tools/MaintainerBadgeCard";
-import CommunitySelfHostCard from "@/components/tools/CommunitySelfHostCard";
+import ToolStickyHeader from "@/components/tools/ToolStickyHeader";
+import ToolShareStrip from "@/components/tools/ToolShareStrip";
+import ToolScreenshotPreview from "@/components/tools/ToolScreenshotPreview";
+import SimilarToolCard from "@/components/tools/SimilarToolCard";
 import ToolHealthCard from "@/components/tools/ToolHealthCard";
-import RepoPreviewCard from "@/components/tools/RepoPreviewCard";
-import ArchitectureFlowchart from "@/components/tools/ArchitectureFlowchart";
 import VpsSizingEstimator from "@/components/tools/VpsSizingEstimator";
 import ScannableToolOverview from "@/components/tools/ScannableToolOverview";
 import ToolStickySidebar from "@/components/tools/ToolStickySidebar";
 import { marked } from "marked";
 import { formatLicense } from "@/lib/utils/license";
-import { getToolLogoSrc } from "@/lib/tool-visuals";
-import { ExternalLink, Star, GitFork, Code2, Scale, Clock, ChevronDown, ArrowRight, CheckCircle2, XCircle, ThumbsUp, Ban } from "lucide-react";
+import {
+  formatCommitFreshness,
+  getSaasLogoSrc,
+  getToolLogoSrc,
+  getToolScreenshotSrc,
+} from "@/lib/tool-visuals";
+import SponsorBanner from "@/components/SponsorBanner";
+import { BadgeCheck, ExternalLink, ChevronDown, CheckCircle2, XCircle, ThumbsUp, Ban } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
 export const revalidate = 3600;
@@ -489,14 +495,32 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
   // Same-category open-source alternatives
   const { data: categoryToolsCandidates } = await supabaseAdmin
     .from("open_source_tools")
-    .select("slug, name, description, url, github_stars")
+    .select("slug, name, description, url, logo_url, github_stars, license, github_last_commit")
     .eq("category", tool.category)
     .eq("structured_content_status", "success")
     .or("status.eq.approved,status.eq.APPROVED")
     .ilike("url", "%github.com%")
     .neq("slug", tool.slug)
     .order("github_stars", { ascending: false, nullsFirst: false })
-    .limit(8);
+    .limit(10);
+
+  // Featured projects icon grid for the sticky right rail
+  const { data: featuredSidebarRows } = await supabaseAdmin
+    .from("open_source_tools")
+    .select("slug, name, url, logo_url")
+    .or("status.eq.approved,status.eq.APPROVED")
+    .neq("slug", tool.slug)
+    .order("github_stars", { ascending: false, nullsFirst: false })
+    .limit(24);
+
+  const featuredSidebarTools = dedupeToolRowsBySlug(featuredSidebarRows ?? [])
+    .filter((row: any) => isValidSlug(row?.slug))
+    .slice(0, 18)
+    .map((row: any) => ({
+      slug: String(row.slug),
+      name: String(row.name || row.slug),
+      logoSrc: getToolLogoSrc(row.url, row.logo_url),
+    }));
 
   // Extract current tool's GitHub owner to detect same-vendor products
   const currentGithubOwner = (() => {
@@ -522,7 +546,7 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
         return true;
       }
     })
-    .slice(0, 4);
+    .slice(0, 6);
 
   const faviconUrl = getFaviconUrl(tool.url, rawRow?.logo_url ? String(rawRow.logo_url) : null);
   const cleanedDescription = cleanDescription(cleanToolMarkdownContent(tool.description));
@@ -629,11 +653,14 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-2 py-6">
+    <div className="mx-auto max-w-6xl space-y-5 px-4 py-6">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
+
+      {/* Sleek Top Partner / Sponsor Slot */}
+      <SponsorBanner />
 
       {/* Breadcrumbs */}
       <Breadcrumbs items={[
@@ -642,287 +669,237 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
         { label: tool.name },
       ]} />
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_310px]">
-        <div className="min-w-0 space-y-8">
-      {/* ── Hero Section with Instant Action CTAs ── */}
-      <section className="rounded-3xl border border-white/10 bg-white/[0.03] p-6 sm:p-8 backdrop-blur-md">
-        <div className="flex flex-col gap-6">
-          {/* Top Row: Logo, Badges, Title & Tagline (Full Width) */}
-          <div className="flex flex-col sm:flex-row sm:items-start gap-5">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 p-3">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0 space-y-7">
+      {/* Sticky Mini-Header (appears cleanly beneath navbar after scrolling past hero) */}
+      <ToolStickyHeader
+        toolName={tool.name}
+        slug={tool.slug}
+        url={tool.url}
+        canonicalUrl={`${siteUrl}/tools/${tool.slug}`}
+        logoSrc={faviconUrl}
+      />
+
+      {/* ── Clean, Borderless Editorial Hero (Screenshot Visible Above the Fold) ── */}
+      <section className="space-y-4">
+        {/* Title Row: Logo + Name on left, Compact Save/Share on right */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#14171c] p-1.5">
               {faviconUrl ? (
                 <Image
                   src={faviconUrl}
                   alt={`${tool.name} logo`}
-                  width={64}
-                  height={64}
-                  className="h-16 w-16 rounded-xl object-contain"
+                  width={36}
+                  height={36}
+                  className="h-8 w-8 rounded-lg object-contain"
                   unoptimized
                 />
               ) : (
-                <span className="font-display text-3xl font-bold text-white">
+                <span className="font-display text-lg font-bold text-white">
                   {tool.name[0]?.toUpperCase() || "?"}
                 </span>
               )}
             </div>
-
-            <div className="space-y-3 flex-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={categorySlug ? `/categories/${categorySlug}` : "/free-tools"}
-                  className="inline-flex rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-cyan-200 transition hover:border-cyan-400/60 hover:bg-cyan-400/20 hover:text-white"
-                  title={`Browse all ${tool.category} tools`}
-                >
-                  {tool.category}
-                </Link>
-                {mappedSaasReplacement && (
-                  <Link
-                    href={`/alternatives/${mappedSaasReplacement.slug}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300 transition hover:border-emerald-400/60 hover:bg-emerald-400/20 hover:text-white"
-                    title={`View all open-source alternatives to ${mappedSaasReplacement.saas}`}
-                  >
-                    <span className="text-white/60 font-normal">Replaces:</span>
-                    <span>{mappedSaasReplacement.saas}</span>
-                  </Link>
-                )}
-                {starsCount != null && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300">
-                    <Star className="h-3.5 w-3.5 fill-amber-300/30 text-amber-300" />
-                    <span>{starsCount.toLocaleString("en-US")} stars</span>
-                  </span>
-                )}
-                {forksCount != null && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs text-white/75">
-                    <GitFork className="h-3 w-3 text-white/50" />
-                    <span>{forksCount.toLocaleString("en-US")} forks</span>
-                  </span>
-                )}
-                {displayLanguage && (
-                  <Link
-                    href={`/free-tools?language=${encodeURIComponent(displayLanguage)}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs text-white/80 transition hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200"
-                    title={`Explore open-source tools written in ${displayLanguage}`}
-                  >
-                    <Code2 className="h-3 w-3 text-cyan-300" />
-                    <span>{displayLanguage}</span>
-                  </Link>
-                )}
-                {displayLicense && (
-                  <Link
-                    href={`/free-tools?license=${encodeURIComponent(displayLicense)}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs text-white/70 transition hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200"
-                    title={`Explore open-source tools under the ${formatLicense(displayLicense)} license`}
-                  >
-                    <Scale className="h-3 w-3 text-white/50" />
-                    <span>{formatLicense(displayLicense)}</span>
-                  </Link>
-                )}
-                {lastCommitLabel && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-xs text-white/65">
-                    <Clock className="h-3 w-3 text-white/50" />
-                    <span>Commit: {lastCommitLabel}</span>
-                  </span>
-                )}
-                {checkedAtLabel && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/5 px-2.5 py-0.5 text-xs text-emerald-300/85">
-                    <span>✓ Verified {checkedAtLabel}</span>
-                  </span>
-                )}
-              </div>
-
-              <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white truncate">
                 {tool.name}
               </h1>
-
-              <p className="text-sm sm:text-base leading-relaxed text-white/70 max-w-3xl">
-                {heroTagline}
-              </p>
+              <span
+                className="inline-flex shrink-0 items-center text-sky-400"
+                title="Verified Open-Source Listing"
+              >
+                <BadgeCheck className="h-5 w-5" />
+              </span>
             </div>
           </div>
 
-          {/* Primary Action Buttons (Full Width Flex-Wrap Strip) */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t border-white/10">
-            <a
-              href={tool.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-300 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200 shadow-md shadow-cyan-500/10"
-            >
-              <span>Visit Website</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+          <ToolDetailActions
+            toolName={tool.name}
+            slug={tool.slug}
+            canonicalUrl={`${siteUrl}/tools/${tool.slug}`}
+          />
+        </div>
 
-            {githubUrl && (
-              <a
-                href={githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-medium text-white transition hover:border-white/30 hover:bg-white/10"
-              >
-                <span>GitHub</span>
-                <ExternalLink className="h-3.5 w-3.5 text-white/60" />
-              </a>
-            )}
+        {/* Crisp Tagline */}
+        <p className="text-sm sm:text-base leading-relaxed text-white/70 max-w-2xl">
+          {heroTagline}
+        </p>
 
-            {isSelfHostable && (
-              <a
-                href="#docker-quickstart"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-3.5 py-2.5 text-sm font-semibold text-cyan-200 transition hover:bg-cyan-400/20 hover:text-white"
-              >
-                <span>🐳 Docker Quickstart</span>
-              </a>
-            )}
-
-            <ToolDetailActions
-              toolName={tool.name}
-              slug={tool.slug}
-              canonicalUrl={`${siteUrl}/tools/${tool.slug}`}
-            />
-          </div>
-
-          {/* Quick Jump Anchor Navigation Bar */}
-          <nav
-            aria-label="Tool page sections"
-            className="flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-3.5 text-xs"
-          >
-            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-white/40">
-              Jump to:
-            </span>
-            {(prosList.length > 0 || consList.length > 0 || bestForList.length > 0) && (
-              <a
-                href="#verdict-pros-cons"
-                className="rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 font-medium text-emerald-200 transition hover:border-emerald-400/45 hover:text-white"
-              >
-                ✓ Verdict &amp; Pros/Cons
-              </a>
-            )}
-            <a
-              href="#tool-overview"
-              className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-white/75 transition hover:border-cyan-400/40 hover:text-cyan-200"
-            >
-              📖 Deep-Dive Overview
-            </a>
-            {isSelfHostable && (
-              <>
-                <a
-                  href="#docker-quickstart"
-                  className="rounded-lg border border-cyan-400/25 bg-cyan-400/10 px-2.5 py-1 font-medium text-cyan-200 transition hover:border-cyan-400/45 hover:text-white"
-                >
-                  🐳 Docker Compose
-                </a>
-                <a
-                  href="#vps-sizing"
-                  className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-white/75 transition hover:border-cyan-400/40 hover:text-cyan-200"
-                >
-                  🖥️ VPS RAM Sizing
-                </a>
-              </>
-            )}
-            <a
-              href="#health-audit"
-              className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-white/75 transition hover:border-cyan-400/40 hover:text-cyan-200"
-            >
-              🛡️ Health Score
-            </a>
-            {(relatedVs.length > 0 || matchingAlternatives.length > 0) && (
-              <a
-                href="#tool-comparisons"
-                className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-white/75 transition hover:border-cyan-400/40 hover:text-cyan-200"
-              >
-                ⚡ Comparisons &amp; Alternatives
-              </a>
-            )}
-            <a
-              href="#tool-faq"
-              className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-white/75 transition hover:border-cyan-400/40 hover:text-cyan-200"
-            >
-              ❓ FAQ
-            </a>
-          </nav>
-
-          {/* Inline "Compare {Tool} With..." Quick-Switch Bar (Keeps users exploring 3-5 pages/session) */}
-          {(relatedVs.length > 0 || categoryTools.length > 0) && (
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-white/5 pt-3 text-xs">
-              <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-cyan-300/80">
-                ⚡ Compare {tool.name} with:
-              </span>
-              {relatedVs.slice(0, 4).map((vs) => {
-                const otherTool =
-                  vs.tool_a.toLowerCase().includes(cleanToolName.toLowerCase())
-                    ? vs.tool_b
-                    : vs.tool_a;
+        {/* Inline "Open Source Alternative to:" with Real SaaS Icons */}
+        {(matchingAlternatives.length > 0 || mappedSaasReplacement) && (
+          <div className="space-y-1.5">
+            <p className="text-xs text-white/45">Open Source Alternative to:</p>
+            <div className="flex flex-wrap items-center gap-3">
+              {(matchingAlternatives.length > 0
+                ? matchingAlternatives
+                : mappedSaasReplacement
+                ? [{ saas_slug: mappedSaasReplacement.slug, saas_name: mappedSaasReplacement.saas }]
+                : []
+              ).map((alt) => {
+                const saasIcon = getSaasLogoSrc(alt.saas_slug);
                 return (
                   <Link
-                    key={vs.slug}
-                    href={`/vs/${vs.slug}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-cyan-400/25 bg-cyan-400/10 px-2.5 py-0.5 font-medium text-cyan-200 transition hover:border-cyan-400/50 hover:bg-cyan-400/20 hover:text-white"
+                    key={alt.saas_slug}
+                    href={`/alternatives/${alt.saas_slug}`}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-white/85 transition hover:text-white"
                   >
-                    <span>vs {otherTool}</span>
-                    <span className="text-[10px] text-cyan-300">→</span>
+                    {saasIcon && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={saasIcon}
+                        alt=""
+                        width={16}
+                        height={16}
+                        className="h-4 w-4 rounded object-contain"
+                      />
+                    )}
+                    <span>{alt.saas_name}</span>
                   </Link>
                 );
               })}
-              {categoryTools.slice(0, Math.max(0, 4 - relatedVs.length)).map((ct: any) => (
-                <Link
-                  key={ct.slug}
-                  href={`/tools/${ct.slug}`}
-                  className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-white/75 transition hover:border-white/25 hover:text-white"
-                >
-                  <span>{ct.name}</span>
-                  <span className="text-[10px] text-white/40">→</span>
-                </Link>
-              ))}
             </div>
+          </div>
+        )}
+
+        {/* Compact Primary CTA Row (Cloud Rain sky-blue brand accent) */}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <a
+            href={tool.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-300"
+          >
+            <span>Visit {tool.name}</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+
+          {isSelfHostable && (
+            <a
+              href="#docker-quickstart"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/25 bg-sky-950/25 px-3.5 py-2 text-xs font-medium text-sky-200 transition hover:border-sky-400/45 hover:text-white"
+            >
+              <span>Self-Host with Docker</span>
+            </a>
+          )}
+
+          {githubUrl && (
+            <a
+              href={githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#14171c] px-3.5 py-2 text-xs font-medium text-white/80 transition hover:border-white/30 hover:text-white"
+            >
+              <span>GitHub</span>
+              <ExternalLink className="h-3 w-3 text-white/55" />
+            </a>
           )}
         </div>
+
+        {/* Cloud Rain Signature: Above-the-Fold Self-Hosting & Cost Spec Strip */}
+        {(() => {
+          const s = tool.slug.toLowerCase();
+          const lang = (displayLanguage || "").toLowerCase();
+          const vpsCost = /posthog|signoz|openobserve|gitlab|keycloak|supabase|appwrite|sentry|immich|nextcloud/.test(s)
+            ? "~$14.90/mo (4 vCPU · 8 GB)"
+            : lang === "go" || lang === "rust" || lang === "c" || /pocketbase|uptime-kuma|vaultwarden|docuseal|beszel|gitea|memos|listmonk|umami/.test(s)
+            ? "~$4.35/mo (1 vCPU · 2 GB)"
+            : "~$7.05/mo (2 vCPU · 4 GB)";
+
+          return (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-sky-400/15 bg-sky-950/15 px-3.5 py-2 text-xs">
+              {isSelfHostable ? (
+                <>
+                  <a href="#vps-sizing" className="inline-flex items-center gap-1.5 text-white/60 transition hover:text-white">
+                    <span>Est. VPS:</span>
+                    <span className="font-mono font-semibold text-sky-300">{vpsCost}</span>
+                  </a>
+                  <span className="hidden sm:inline text-white/15">|</span>
+                  <a href="#docker-quickstart" className="inline-flex items-center gap-1.5 text-white/60 transition hover:text-white">
+                    <span>Deploy:</span>
+                    <span className="font-mono font-medium text-emerald-300">Docker Compose</span>
+                  </a>
+                </>
+              ) : (
+                <>
+                  <span className="inline-flex items-center gap-1.5 text-white/60">
+                    <span>Runtime:</span>
+                    <span className="font-mono font-semibold text-sky-300">Local CLI / Binary</span>
+                  </span>
+                  {displayLanguage && (
+                    <>
+                      <span className="hidden sm:inline text-white/15">|</span>
+                      <span className="inline-flex items-center gap-1.5 text-white/60">
+                        <span>Built with:</span>
+                        <span className="font-mono font-medium text-white/90">{displayLanguage}</span>
+                      </span>
+                    </>
+                  )}
+                </>
+              )}
+              {displayLicense && (
+                <>
+                  <span className="hidden sm:inline text-white/15">|</span>
+                  <span className="inline-flex items-center gap-1.5 text-white/60">
+                    <span>License:</span>
+                    <span className="font-mono font-medium text-white/90">
+                      {formatLicense(displayLicense)}
+                    </span>
+                  </span>
+                </>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Sentinel for Sticky Mini-Header */}
+        <div id="tool-hero-sentinel" className="h-px w-full" aria-hidden="true" />
+
+        {/* Visual Product UI Screenshot (or graceful Terminal/Repo Preview fallback) */}
+        {(() => {
+          const preview = getToolScreenshotSrc(
+            tool.slug,
+            githubRepoRef ? `${githubRepoRef.owner}/${githubRepoRef.repo}` : null
+          );
+          return (
+            <div className="space-y-2.5">
+              <ToolScreenshotPreview
+                toolName={tool.name}
+                slug={tool.slug}
+                src={preview?.src ?? null}
+                isRealUi={Boolean(preview?.isRealUi)}
+                href={preview?.isRealUi ? tool.url : githubUrl || tool.url}
+                repoPath={githubRepoRef ? `${githubRepoRef.owner}/${githubRepoRef.repo}` : null}
+                language={displayLanguage}
+                license={displayLicense ? formatLicense(displayLicense) : null}
+                stars={starsCount}
+                isSelfHostable={isSelfHostable}
+              />
+              <ToolShareStrip
+                toolName={tool.name}
+                canonicalUrl={`${siteUrl}/tools/${tool.slug}`}
+                enableShortcut
+              />
+            </div>
+          );
+        })()}
       </section>
 
-      {/* ── Quick Alternatives & Comparison Action Strip ── */}
-      {(matchingAlternatives.length > 0 || relatedVs.length > 0) && (
-        <section
-          aria-label={`${tool.name} alternatives and comparisons`}
-          className="rounded-2xl border border-cyan-400/20 bg-gradient-to-r from-cyan-950/30 via-cyan-900/15 to-slate-900/30 p-3.5 sm:p-4 backdrop-blur-sm"
-        >
-          <div className="flex flex-wrap items-center gap-2.5">
-            {matchingAlternatives.map((alt) => (
-              <Link
-                key={alt.saas_slug}
-                href={`/alternatives/${alt.saas_slug}`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-3.5 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-400/25 hover:text-white"
-              >
-                <span>All {alt.saas_name} Alternatives</span>
-                <span aria-hidden="true">→</span>
-              </Link>
-            ))}
-
-            {relatedVs.length > 0 && (
-              <Link
-                href={`/vs/${relatedVs[0].slug}`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/5 px-3.5 py-2 text-xs font-semibold text-white transition hover:border-white/30 hover:bg-white/10"
-              >
-                <span>Compare: {relatedVs[0].tool_a} vs {relatedVs[0].tool_b}</span>
-                <span aria-hidden="true">→</span>
-              </Link>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* ── Structured Pros & Cons + Best For / Skip If Cards (Immediately Above the Fold) ── */}
+      {/* ── Flat Editorial Pros & Cons (No Bulging Card Boxes) ── */}
       {(prosList.length > 0 || consList.length > 0) && (
-        <section id="verdict-pros-cons" className="scroll-mt-24 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <section id="verdict-pros-cons" className="scroll-mt-24 grid grid-cols-1 gap-6 border-t border-white/10 pt-6 md:grid-cols-2">
           {prosList.length > 0 && (
-            <div className="rounded-3xl border border-emerald-500/20 bg-emerald-950/15 p-6">
+            <div>
               <div className="flex items-center gap-2 text-emerald-300">
                 <ThumbsUp className="h-4 w-4" />
-                <h2 className="font-display text-lg font-bold text-white">
+                <h2 className="font-display text-base font-semibold text-white">
                   Key Strengths (Pros)
                 </h2>
               </div>
-              <ul className="mt-4 space-y-2.5">
+              <ul className="mt-3 space-y-2">
                 {prosList.slice(0, 6).map((pro, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-200">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                  <li key={idx} className="flex items-start gap-2 text-sm leading-relaxed text-white/75">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400/90" />
                     <span>{pro}</span>
                   </li>
                 ))}
@@ -931,17 +908,17 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
           )}
 
           {consList.length > 0 && (
-            <div className="rounded-3xl border border-amber-500/20 bg-amber-950/15 p-6">
+            <div>
               <div className="flex items-center gap-2 text-amber-300">
                 <Ban className="h-4 w-4" />
-                <h2 className="font-display text-lg font-bold text-white">
+                <h2 className="font-display text-base font-semibold text-white">
                   Limitations &amp; Trade-Offs (Cons)
                 </h2>
               </div>
-              <ul className="mt-4 space-y-2.5">
+              <ul className="mt-3 space-y-2">
                 {consList.slice(0, 6).map((con, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-200">
-                    <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                  <li key={idx} className="flex items-start gap-2 text-sm leading-relaxed text-white/75">
+                    <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400/90" />
                     <span>{con}</span>
                   </li>
                 ))}
@@ -952,16 +929,16 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
       )}
 
       {(bestForList.length > 0 || notForList.length > 0) && (
-        <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <section className="grid grid-cols-1 gap-6 border-t border-white/10 pt-5 md:grid-cols-2">
           {bestForList.length > 0 && (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/55">
                 Choose {tool.name} If
               </p>
-              <ul className="mt-3 space-y-2 text-sm text-white/80">
+              <ul className="mt-2.5 space-y-1.5 text-sm text-white/75">
                 {bestForList.slice(0, 4).map((item, idx) => (
                   <li key={idx} className="flex items-start gap-2">
-                    <span className="mt-1 text-cyan-400">→</span>
+                    <span className="mt-0.5 text-emerald-400">→</span>
                     <span>{item}</span>
                   </li>
                 ))}
@@ -970,42 +947,20 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
           )}
 
           {notForList.length > 0 && (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/45">
                 Skip {tool.name} If
               </p>
-              <ul className="mt-3 space-y-2 text-sm text-white/70">
+              <ul className="mt-2.5 space-y-1.5 text-sm text-white/65">
                 {notForList.slice(0, 4).map((item, idx) => (
                   <li key={idx} className="flex items-start gap-2">
-                    <span className="mt-1 text-slate-500">✕</span>
+                    <span className="mt-0.5 text-white/40">✕</span>
                     <span>{item}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
-        </section>
-      )}
-
-      {/* ── Visual Repository / Project Preview Card (Above Overview) ── */}
-      {githubRepoRef && githubUrl && (
-        <section className="overflow-hidden rounded-3xl border border-white/10 bg-black/40">
-          <a
-            href={githubUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group block"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={`https://opengraph.githubassets.com/1/${githubRepoRef.owner}/${githubRepoRef.repo}`}
-              alt={`${tool.name} GitHub repository preview`}
-              width={1280}
-              height={640}
-              loading="lazy"
-              className="h-auto w-full object-cover transition duration-300 group-hover:scale-[1.01]"
-            />
-          </a>
         </section>
       )}
 
@@ -1073,27 +1028,20 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
         )
       )}
 
-      {/* ── Animated Self-Hosting Architecture Flowchart & VPS Hardware Estimator ── */}
+      {/* ── Interactive VPS Hardware Estimator (Unique Moat) ── */}
       {isSelfHostable && (
-        <div id="vps-sizing" className="scroll-mt-24 space-y-8">
+        <div id="vps-sizing" className="scroll-mt-24">
           <VpsSizingEstimator
             toolName={tool.name}
             slug={tool.slug}
             language={displayLanguage}
             saasSlug={matchingAlternatives[0]?.saas_slug || null}
           />
-          <ArchitectureFlowchart
-            toolName={tool.name}
-            slug={tool.slug}
-            language={displayLanguage}
-            category={tool.category}
-            repoOwner={currentGithubOwner}
-          />
         </div>
       )}
 
       {/* ── At-a-Glance Open-Source Health & Readiness Score ── */}
-      <div id="health-audit" className="scroll-mt-24 space-y-4">
+      <div id="health-audit" className="scroll-mt-24">
         <ToolHealthCard
           toolName={tool.name}
           stars={starsCount}
@@ -1104,16 +1052,6 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
           hasDocker={hasDockerSupport}
           isArchived={isArchived}
         />
-
-        {/* ── Collapsible GitHub Repository Social Preview ── */}
-        {githubRepoRef && githubUrl && (
-          <RepoPreviewCard
-            toolName={tool.name}
-            owner={githubRepoRef.owner}
-            repo={githubRepoRef.repo}
-            githubUrl={githubUrl}
-          />
-        )}
       </div>
 
       {/* ── Featured Editorial Museum Article (if published) ── */}
@@ -1138,182 +1076,180 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
         </section>
       )}
 
-      {/* ── Bottom Action Strip ── */}
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-        <div>
-          <h3 className="font-display text-base font-semibold text-white">
-            Ready to explore {tool.name}?
-          </h3>
-          <p className="text-xs text-white/50">Visit their official site or check their code repository.</p>
-        </div>
+      {/* ── Plain-Text Hairline FAQ (Zero Bulging Cards) ── */}
+      {toolFaqs.length > 0 && (
+        <section id="tool-faq" className="scroll-mt-24 border-t border-white/10 pt-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">
+            Questions
+          </p>
+          <div className="mt-4 divide-y divide-white/[0.08]">
+            {toolFaqs.map((faq, i) => (
+              <div key={i} className="py-4 first:pt-0">
+                <h3 className="font-display text-sm sm:text-base font-semibold text-white">
+                  {faq.q}
+                </h3>
+                <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-white/65">
+                  {faq.a}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
-        <div className="flex items-center gap-3">
-          <a
-            href={tool.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-300 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-200"
-          >
-            <span>Visit {tool.name}</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+      {/* ── Clean Categories, #Tags & Bottom Share Strip ── */}
+      {(() => {
+        const tagSet = new Set<string>();
+        tagSet.add("open-source");
+        if (isSelfHostable) tagSet.add("self-hosted");
+        if (hasDockerSupport) tagSet.add("docker");
+        if (displayLanguage) {
+          tagSet.add(displayLanguage.toLowerCase().replace(/[^a-z0-9+.#-]/g, "-"));
+        }
+        if (displayLicense) {
+          const lic = formatLicense(displayLicense).toLowerCase().replace(/[^a-z0-9.-]+/g, "-").replace(/^-|-$/g, "");
+          if (lic && lic.length <= 24) tagSet.add(lic);
+        }
+        for (const alt of matchingAlternatives) {
+          tagSet.add(`${alt.saas_slug}-alternative`);
+        }
+        for (const integ of integrationsList.slice(0, 4)) {
+          const cleanTag = integ.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+          if (cleanTag && cleanTag.length >= 2 && cleanTag.length <= 24) tagSet.add(cleanTag);
+        }
+        const tags = Array.from(tagSet).slice(0, 12);
 
-          {githubUrl && (
-            <a
-              href={githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-medium text-white transition hover:border-white/30 hover:bg-white/10"
-            >
-              <span>View Code</span>
-              <ExternalLink className="h-3.5 w-3.5 text-white/60" />
-            </a>
-          )}
-
-          <ToolDetailActions
-            toolName={tool.name}
-            slug={tool.slug}
-            canonicalUrl={`${siteUrl}/tools/${tool.slug}`}
-          />
-        </div>
-      </section>
-
-      {/* ── Community Self-Hosting Upvote & Deployment Notes (UGC) ── */}
-      <CommunitySelfHostCard toolName={tool.name} slug={tool.slug} />
-
-      {/* ── Maintainer Badge / Embed in README ── */}
-      <MaintainerBadgeCard
-        toolName={tool.name}
-        slug={tool.slug}
-        siteUrl={siteUrl}
-        replacesSaaS={matchingAlternatives[0]?.saas_name || null}
-      />
-
-      {/* ── Comparisons ── */}
-      {relatedVs && relatedVs.length > 0 && (
-        <section id="tool-comparisons" className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-6">
-            <div>
-              <p className="text-xs uppercase tracking-[0.24em] text-cyan-300/80 font-semibold">Head-to-Head Benchmarks</p>
-              <h2 className="mt-1 font-display text-2xl font-bold text-white">How {tool.name} Compares</h2>
+        return (
+          <section className="space-y-4 border-t border-white/10 pt-5">
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-white/55">Categories:</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={categorySlug ? `/categories/${categorySlug}` : "/free-tools"}
+                  className="rounded-lg border border-white/10 bg-[#14171c] px-2.5 py-1 text-xs font-medium text-white/85 transition hover:border-white/25 hover:text-white"
+                >
+                  {tool.category}
+                </Link>
+              </div>
             </div>
+
+            {tags.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-white/55">Tags:</p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-white/55">
+                  {tags.map((tag) => (
+                    <Link
+                      key={tag}
+                      href={`/free-tools?search=${encodeURIComponent(tag.replace(/-alternative$/, ""))}`}
+                      className="transition hover:text-white"
+                    >
+                      <span className="text-white/30">#</span>
+                      {tag}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="pt-1">
+              <ToolShareStrip
+                toolName={tool.name}
+                canonicalUrl={`${siteUrl}/tools/${tool.slug}`}
+              />
+            </div>
+          </section>
+        );
+      })()}
+
+      {/* ── Single Clean Bottom Discovery Section: Similar Open-Source Projects ── */}
+      {(categoryTools.length > 0 || relatedVs.length > 0) && (
+        <section id="tool-comparisons" className="scroll-mt-24 border-t border-white/10 pt-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-xl font-bold text-white">
+              Similar open-source projects
+            </h2>
             <Link
-              href="/vs"
-              className="text-xs text-white/50 transition hover:text-cyan-300 flex items-center gap-1 sm:self-end"
+              href={matchingAlternatives[0] ? `/alternatives/${matchingAlternatives[0].saas_slug}` : "/free-tools"}
+              className="rounded-lg border border-white/15 bg-[#14171c] px-3 py-1.5 text-xs font-medium text-white/80 transition hover:border-white/30 hover:text-white"
             >
-              All Comparisons <ArrowRight className="h-3 w-3" />
+              {matchingAlternatives[0]
+                ? `All ${matchingAlternatives[0].saas_name} alternatives →`
+                : "Browse all tools →"}
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {relatedVs.map((vs: any) => {
-              const otherSide =
-                vs.tool_a.toLowerCase().includes(cleanToolName.toLowerCase())
+          {relatedVs.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-white/45">Compare {tool.name}:</span>
+              {relatedVs.slice(0, 5).map((vs: any) => {
+                const otherSide = vs.tool_a.toLowerCase().includes(cleanToolName.toLowerCase())
                   ? vs.tool_b
                   : vs.tool_a;
+                return (
+                  <Link
+                    key={vs.slug}
+                    href={`/vs/${vs.slug}`}
+                    className="rounded-lg border border-white/10 bg-[#14171c] px-2.5 py-1 text-white/80 transition hover:border-white/25 hover:text-white"
+                  >
+                    vs {otherSide} →
+                  </Link>
+                );
+              })}
+            </div>
+          )}
 
-              return (
-                <Link
-                  key={vs.slug}
-                  href={`/vs/${vs.slug}`}
-                  className="group relative flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-400/40 hover:bg-white/[0.05] shadow-lg shadow-black/20"
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2 py-0.5 text-[11px] font-semibold text-cyan-200 uppercase tracking-wider">
-                        VS Comparison
-                      </span>
-                      <ArrowRight className="h-4 w-4 text-white/30 group-hover:text-cyan-300 group-hover:translate-x-0.5 transition" />
-                    </div>
+          {categoryTools.length > 0 && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {categoryTools.map((ct: any) => {
+                const ctDesc = cleanDescription(String(ct.description || ""));
+                const ctLogo = getToolLogoSrc(ct.url, ct.logo_url);
+                const ctStars =
+                  typeof ct.github_stars === "number" && ct.github_stars > 0
+                    ? ct.github_stars.toLocaleString("en-US")
+                    : null;
+                const ctLic = ct.license ? formatLicense(String(ct.license)) : null;
+                const ctCommit = ct.github_last_commit
+                  ? formatCommitFreshness(String(ct.github_last_commit))
+                  : null;
 
-                    <h3 className="font-display text-base font-bold text-white group-hover:text-cyan-300 transition-colors">
-                      {vs.tool_a} <span className="text-cyan-400 font-normal">vs</span> {vs.tool_b}
-                    </h3>
-                    <p className="mt-1.5 text-xs text-white/50 leading-relaxed">
-                      Detailed breakdown of features, architecture, self-hosting difficulty, and clear verdict.
-                    </p>
-                  </div>
+                // Match direct /vs comparison if available
+                const ctNameLower = String(ct.name || "").toLowerCase();
+                const ctSlugLower = String(ct.slug || "").toLowerCase();
+                const directVs = relatedVs.find((vs: any) => {
+                  const s = String(vs.slug || "").toLowerCase();
+                  const a = String(vs.tool_a || "").toLowerCase();
+                  const b = String(vs.tool_b || "").toLowerCase();
+                  return (
+                    s.includes(ctSlugLower) ||
+                    a.includes(ctNameLower) ||
+                    b.includes(ctNameLower)
+                  );
+                });
+                const compareHref = directVs
+                  ? `/vs/${directVs.slug}`
+                  : matchingAlternatives[0]
+                  ? `/alternatives/${matchingAlternatives[0].saas_slug}`
+                  : null;
 
-                  <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs">
-                    <span className="text-white/40">Compare against:</span>
-                    <span className="text-cyan-200 font-semibold">{otherSide} →</span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* ── SaaS Alternatives ── */}
-      {matchingAlternatives.length > 0 && (
-        <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8">
-          <p className="text-xs uppercase tracking-[0.24em] text-cyan-300/80 font-semibold">SaaS Replacement</p>
-          <h2 className="mt-1 font-display text-xl font-bold text-white">Commercial Software Replaced by {tool.name}</h2>
-          <p className="mt-2 text-xs text-white/60">
-            {tool.name} serves as a verified open-source, self-hosted replacement for the following proprietary platforms:
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2.5">
-            {matchingAlternatives.map((alt) => (
-              <Link
-                key={alt.saas_slug}
-                href={`/alternatives/${alt.saas_slug}`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-sm font-semibold text-cyan-200 transition hover:bg-cyan-400/20 hover:text-white"
-              >
-                <span>Browse all {alt.saas_name} Alternatives</span>
-                <span aria-hidden="true">→</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* ── Same-Category Open-Source Alternatives ── */}
-      {categoryTools.length >= 2 && (
-        <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8">
-          <p className="text-xs uppercase tracking-[0.24em] text-white/40">Similar Tools</p>
-          <h2 className="mt-1 font-display text-xl font-bold text-white">Other Open-Source {tool.category} Tools</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {categoryTools.map((ct: any) => {
-              const ctDesc = cleanDescription(String(ct.description || ""));
-              return (
-                <Link
-                  key={ct.slug}
-                  href={`/tools/${ct.slug}`}
-                  className="group rounded-2xl border border-white/10 bg-white/[0.02] p-4 transition hover:border-cyan-400/30 hover:bg-white/[0.05]"
-                >
-                  <p className="font-semibold text-white group-hover:text-cyan-300 transition-colors">{ct.name}</p>
-                  <p className="mt-1 text-xs leading-5 text-white/55 line-clamp-2">
-                    {firstSentence(ctDesc)}
-                  </p>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* ── Frequently Asked Questions (FAQPage) ── */}
-      {toolFaqs.length > 0 && (
-        <section id="tool-faq" className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8">
-          <p className="text-xs uppercase tracking-[0.24em] text-white/40">Knowledge Base</p>
-          <h2 className="mt-1 font-display text-2xl font-bold text-white">Frequently Asked Questions</h2>
-          <div className="mt-6 space-y-3">
-            {toolFaqs.map((faq, i) => (
-              <details
-                key={i}
-                className="group rounded-2xl border border-white/10 bg-white/[0.02] p-4 transition-colors open:border-cyan-400/30 open:bg-white/[0.04]"
-              >
-                <summary className="flex cursor-pointer list-none items-center justify-between font-medium text-white transition hover:text-cyan-200">
-                  <span className="text-sm sm:text-base font-semibold">{faq.q}</span>
-                  <ChevronDown className="h-4 w-4 shrink-0 text-white/40 transition-transform duration-200 group-open:rotate-180" />
-                </summary>
-                <p className="mt-3 text-xs sm:text-sm leading-relaxed text-white/70">
-                  {faq.a}
-                </p>
-              </details>
-            ))}
-          </div>
+                return (
+                  <SimilarToolCard
+                    key={ct.slug}
+                    slug={String(ct.slug)}
+                    name={String(ct.name)}
+                    logoSrc={ctLogo}
+                    shortDesc={firstSentence(ctDesc)}
+                    fullDesc={ctDesc}
+                    starsLabel={ctStars}
+                    lastCommitLabel={ctCommit}
+                    licenseLabel={ctLic}
+                    currentToolName={tool.name}
+                    currentToolLogoSrc={faviconUrl}
+                    compareHref={compareHref}
+                  />
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
         </div>
@@ -1348,6 +1284,7 @@ export default async function ToolSlugPage({ params }: ToolPageProps) {
           hasComparisons={
             relatedVs.length > 0 || matchingAlternatives.length > 0
           }
+          featuredTools={featuredSidebarTools}
         />
       </div>
     </div>

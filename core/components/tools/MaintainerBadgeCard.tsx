@@ -49,7 +49,7 @@ export default function MaintainerBadgeCard({
   };
 
   return (
-    <section id="maintainer-badge" className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8 scroll-mt-20">
+    <section id="maintainer-badge" className="border-t border-white/10 pt-6 scroll-mt-20">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">

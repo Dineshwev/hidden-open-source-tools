@@ -35,7 +35,7 @@ export default function ScannableToolOverview({
   return (
     <section
       id="tool-overview"
-      className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8"
+      className="scroll-mt-24 border-t border-white/10 pt-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -64,17 +64,17 @@ export default function ScannableToolOverview({
             <Sparkles className="h-3.5 w-3.5" />
             <span>Core Capabilities</span>
           </p>
-          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <ul className="mt-2.5 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
             {keyFeatures.slice(0, 6).map((feat, idx) => (
-              <div
+              <li
                 key={idx}
-                className="flex items-start gap-2 rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs sm:text-sm text-white/85"
+                className="flex items-start gap-2 text-xs sm:text-sm text-white/75"
               >
-                <span className="mt-0.5 text-cyan-400 font-bold">•</span>
+                <span className="mt-0.5 text-white/40">•</span>
                 <span className="leading-snug">{feat}</span>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
 

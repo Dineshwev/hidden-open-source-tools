@@ -138,7 +138,7 @@ export default function CommunitySelfHostCard({
   return (
     <section
       id="community-selfhost"
-      className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8 scroll-mt-20"
+      className="border-t border-white/10 pt-6 scroll-mt-20"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>

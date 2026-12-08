@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getAdmin } from "@/lib/backend_lib/supabase-server";
 import { getIndustryPagePath } from "@/lib/industry-url";
@@ -8,7 +7,13 @@ import { getSiteUrl } from "@/lib/site-url";
 import { cleanSeoDescription, cleanSeoTitle } from "@/lib/seo/metadata-text";
 import { BEST_TOOL_GUIDES } from "@/lib/best-guides";
 import { formatLicense } from "@/lib/utils/license";
-import { formatCommitFreshness, formatCompactStars, getToolLogoSrc, isHttpUrl } from "@/lib/tool-visuals";
+import {
+  formatCommitFreshness,
+  formatCompactStars,
+  getToolLogoSrc,
+  getToolScreenshotSrc,
+  isHttpUrl,
+} from "@/lib/tool-visuals";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
 export const revalidate = 3600;
@@ -36,14 +41,14 @@ export async function generateStaticParams() {
     return data
       .map((row) => String(row?.slug || "").trim())
       .filter(Boolean)
-      .map((slug) => ({ industrySlug: slug.startsWith('best-') ? slug : `best-${slug}` }));
+      .map((slug) => ({ industrySlug: slug.startsWith("best-") ? slug : `best-${slug}` }));
   } catch {
     return [];
   }
 }
 
 export async function generateMetadata({ params }: { params: { industrySlug: string } }): Promise<Metadata> {
-  if (!params.industrySlug.startsWith('best-')) {
+  if (!params.industrySlug.startsWith("best-")) {
     return {};
   }
 
@@ -53,7 +58,7 @@ export async function generateMetadata({ params }: { params: { industrySlug: str
     const supabase = getAdmin();
     const { data, error } = await supabase
       .from("industry_pages")
-      .select("meta_title, meta_description")
+      .select("h1_title, meta_title, meta_description")
       .eq("slug", slug)
       .eq("status", "published")
       .single();
@@ -61,12 +66,13 @@ export async function generateMetadata({ params }: { params: { industrySlug: str
     if (error || !data) return {};
 
     const page = data as any;
+    const rawTitle = page.meta_title || page.h1_title || "Best Open-Source Developer Tools";
     return {
-      title: cleanSeoTitle(page.meta_title || "Best Developer Tools", 43),
-      description: cleanSeoDescription(page.meta_description || "Discover the best tools.", 155),
+      title: cleanSeoTitle(rawTitle, 58),
+      description: cleanSeoDescription(page.meta_description || "Discover the best open-source tools.", 155),
       alternates: {
-        canonical: getIndustryPagePath(slug)
-      }
+        canonical: getIndustryPagePath(slug),
+      },
     };
   } catch {
     return {};
@@ -74,7 +80,7 @@ export async function generateMetadata({ params }: { params: { industrySlug: str
 }
 
 export default async function IndustrySlugPage({ params }: { params: { industrySlug: string } }) {
-  if (!params.industrySlug.startsWith('best-')) {
+  if (!params.industrySlug.startsWith("best-")) {
     notFound();
   }
 
@@ -192,7 +198,7 @@ export default async function IndustrySlugPage({ params }: { params: { industryS
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-10 px-4 py-10">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(industryStructuredData) }}
@@ -201,322 +207,425 @@ export default async function IndustrySlugPage({ params }: { params: { industryS
       <Breadcrumbs
         items={[
           { label: "Home", href: "/" },
-          { label: "Blog", href: "/blog" },
+          { label: "Buyer Guides", href: "/blog" },
           { label: page.h1_title || slug },
         ]}
       />
 
-      <section>
-        <h1 className="font-display text-4xl text-white md:text-5xl lg:text-6xl">{page.h1_title}</h1>
-        {page.intro_paragraph && (
-          <p className="mt-6 max-w-3xl text-lg leading-relaxed text-white/70">
-            {page.intro_paragraph}
-          </p>
-        )}
-      </section>
-
-      {/* ── At-a-Glance Comparison Table (Featured Snippet & Rich Comparison) ── */}
-      {tools.length > 0 && (
-        <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 overflow-hidden">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-            <div>
-              <h2 className="text-lg font-semibold text-white">At-a-Glance Comparison</h2>
-              <p className="text-xs text-white/50">Verified licensing, Docker support, and deployment overview.</p>
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_250px]">
+        {/* ── Main Editorial Column (Zapier / PostHog Flat Article Layout) ── */}
+        <article className="min-w-0 space-y-8">
+          {/* Editorial Header */}
+          <header className="space-y-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-300/80">
+              Open-Source Buyer Guide
+            </p>
+            <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white">
+              {page.h1_title}
+            </h1>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-white/50">
+              <div className="flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-white/10 text-[10px] font-bold text-white">
+                DR
+              </div>
+              <span>
+                By{" "}
+                <Link href="/about" className="font-medium text-white/85 hover:text-white underline underline-offset-2 decoration-white/25">
+                  Dinesh Regar
+                </Link>{" "}
+                · {tools.length} Verified Open-Source Picks ·{" "}
+                <Link href="/about#methodology" className="hover:text-white underline underline-offset-2 decoration-white/20">
+                  Methodology
+                </Link>
+              </span>
             </div>
-            <Link href="/about#methodology" className="text-xs text-cyan-300/80 hover:text-cyan-200 transition">
-              Audit Methodology →
-            </Link>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-white/70">
-              <thead>
-                <tr className="border-b border-white/10 text-white/40 uppercase tracking-wider font-semibold">
-                  <th className="py-2.5 pr-4">Tool</th>
-                  <th className="py-2.5 px-4">GitHub Stars</th>
-                  <th className="py-2.5 px-4">Category</th>
-                  <th className="py-2.5 px-4">License</th>
-                  <th className="py-2.5 px-4">Self-Hosted Docker</th>
-                  <th className="py-2.5 pl-4">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {tools.map((tool: any) => {
+            {page.intro_paragraph && (
+              <p className="text-sm sm:text-base leading-relaxed text-white/75">
+                {page.intro_paragraph}
+              </p>
+            )}
+          </header>
+
+          {/* ── Flat At-a-Glance Comparison Table (No Bulging Card) ── */}
+          {tools.length > 0 && (
+            <section id="at-a-glance" className="scroll-mt-24 border-t border-white/10 pt-6">
+              <h2 className="font-display text-xl font-bold text-white">
+                At a Glance
+              </h2>
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-white/15 text-[11px] uppercase tracking-wider text-white/45">
+                      <th className="py-2.5 pr-4 font-semibold">Tool</th>
+                      <th className="py-2.5 px-3 font-semibold">Stars</th>
+                      <th className="py-2.5 px-3 font-semibold">License</th>
+                      <th className="py-2.5 px-3 font-semibold">Deployment</th>
+                      <th className="py-2.5 pl-3 font-semibold">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.07]">
+                    {tools.map((tool: any, idx: number) => {
+                      const isApproved = String(tool.status || "").toLowerCase() === "approved";
+                      const href = isApproved && tool.slug ? `/tools/${tool.slug}` : (tool.url || "#");
+                      const formattedLic = tool.license ? formatLicense(String(tool.license)) : "Open Source";
+                      const dep = tool.deployment_info as { docker?: boolean; docker_compose?: boolean; self_hosted?: boolean } | null;
+                      const deployLabel =
+                        dep?.docker || dep?.docker_compose
+                          ? "Docker Ready"
+                          : dep?.self_hosted
+                          ? "Self-Hostable"
+                          : "Open Source";
+                      const logoSrc = getToolLogoSrc(tool.url, tool.logo_url);
+                      const starsLabel = formatCompactStars(tool.github_stars);
+
+                      return (
+                        <tr key={tool.id} className="transition-colors hover:bg-white/[0.02]">
+                          <td className="py-3 pr-4 font-medium text-white">
+                            <a
+                              href={`#tool-${tool.slug || idx}`}
+                              className="inline-flex items-center gap-2 hover:text-sky-300 transition"
+                            >
+                              {logoSrc && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={logoSrc}
+                                  alt=""
+                                  width={18}
+                                  height={18}
+                                  loading="lazy"
+                                  className="h-4.5 w-4.5 shrink-0 rounded object-contain"
+                                />
+                              )}
+                              <span>{tool.name}</span>
+                            </a>
+                          </td>
+                          <td className="py-3 px-3 font-mono text-amber-300">
+                            {starsLabel ? `★ ${starsLabel}` : "—"}
+                          </td>
+                          <td className="py-3 px-3 font-mono text-white/75">{formattedLic}</td>
+                          <td className="py-3 px-3 text-white/70">{deployLabel}</td>
+                          <td className="py-3 pl-3">
+                            <Link
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-medium text-sky-300 underline underline-offset-2 hover:text-sky-200"
+                            >
+                              {isApproved ? "Specs →" : "Visit ↗"}
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* ── Single-Column Editorial Tool Reviews (Zero Awkward Grid Boxes) ── */}
+          {tools.length > 0 && (
+            <section id="recommended-tools" className="scroll-mt-24 space-y-8 border-t border-white/10 pt-6">
+              <h2 className="font-display text-2xl font-bold text-white">
+                Top {tools.length} Open-Source Picks
+              </h2>
+
+              <div className="space-y-8">
+                {tools.map((tool: any, idx: number) => {
                   const isApproved = String(tool.status || "").toLowerCase() === "approved";
-                  const href = isApproved && tool.slug ? `/tools/${tool.slug}` : (tool.url || "#");
-                  const formattedLic = tool.license ? formatLicense(String(tool.license)) : "Open Source (OSS)";
-                  const dep = tool.deployment_info as { docker?: boolean; docker_compose?: boolean; self_hosted?: boolean } | null;
-                  const dockerReady =
-                    dep?.docker || dep?.docker_compose
-                      ? "🐳 Docker Ready"
-                      : dep?.self_hosted
-                        ? "Self-Hostable"
-                        : "Open Source";
+                  const toolUrl = isApproved && tool.slug ? `/tools/${tool.slug}` : (tool.url || "#");
                   const logoSrc = getToolLogoSrc(tool.url, tool.logo_url);
+                  const screenshot = getToolScreenshotSrc(String(tool.slug || ""), null);
                   const starsLabel = formatCompactStars(tool.github_stars);
+                  const commitLabel = formatCommitFreshness(tool.github_last_commit);
+                  const formattedLic = tool.license ? formatLicense(String(tool.license)) : null;
 
                   return (
-                    <tr key={tool.id} className="hover:bg-white/[0.02] transition-colors">
-                      <td className="py-3 pr-4 font-semibold text-white">
-                        <div className="flex items-center gap-2">
+                    <div
+                      key={tool.id}
+                      id={`tool-${tool.slug || idx}`}
+                      className={`scroll-mt-24 space-y-3.5 ${idx > 0 ? "border-t border-white/10 pt-8" : ""}`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="font-mono text-sm font-semibold text-white/40">
+                            {idx + 1}.
+                          </span>
                           {logoSrc && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={logoSrc}
-                              alt={`${tool.name || "Tool"} logo`}
-                              width={20}
-                              height={20}
-                              loading="lazy"
-                              className="h-5 w-5 shrink-0 rounded object-contain bg-white/5 p-0.5"
-                            />
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#14171c] p-1">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={logoSrc}
+                                alt={`${tool.name || "Tool"} logo`}
+                                width={24}
+                                height={24}
+                                loading="lazy"
+                                className="h-6 w-6 rounded object-contain"
+                              />
+                            </div>
                           )}
-                          <span>{tool.name}</span>
+                          <h3 className="font-display text-xl sm:text-2xl font-bold text-white truncate">
+                            <Link
+                              href={toolUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="transition hover:text-sky-300"
+                            >
+                              {tool.name}
+                            </Link>
+                          </h3>
                         </div>
-                      </td>
-                      <td className="py-3 px-4 font-mono text-amber-300">
-                        {starsLabel ? `★ ${starsLabel}` : "—"}
-                      </td>
-                      <td className="py-3 px-4 text-white/60">{tool.category || "Open Source"}</td>
-                      <td className="py-3 px-4 font-mono text-white/80">{formattedLic}</td>
-                      <td className="py-3 px-4 font-mono text-cyan-200">{dockerReady}</td>
-                      <td className="py-3 pl-4">
-                        <Link
-                          href={href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-cyan-300 hover:text-cyan-200 font-semibold underline underline-offset-2"
-                        >
-                          {isApproved ? "View Tool →" : "Visit Site ↗"}
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
 
-      {tools.length > 0 && (
-        <section>
-          <h2 className="mb-6 font-display text-3xl text-white">Recommended Tools</h2>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-2">
-            {tools.map((tool: any) => {
-              const isApproved = String(tool.status || "").toLowerCase() === "approved";
-              const toolUrl = isApproved && tool.slug ? `/tools/${tool.slug}` : (tool.url || "#");
-              const logoSrc = getToolLogoSrc(tool.url, tool.logo_url);
-              const starsLabel = formatCompactStars(tool.github_stars);
-              const commitLabel = formatCommitFreshness(tool.github_last_commit);
-              const formattedLic = tool.license ? formatLicense(String(tool.license)) : null;
-
-              return (
-                <div key={tool.id} className="group relative flex flex-col justify-between rounded-3xl border border-white/10 bg-black/20 p-6 md:p-8 transition-colors hover:bg-white/[0.05]">
-                  <div>
-                    <div className="flex items-start gap-4">
-                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/10 p-2">
-                        {logoSrc ? (
-                          <Image
-                            src={logoSrc}
-                            alt={`${tool.name || "Tool"} logo`}
-                            width={40}
-                            height={40}
-                            className="h-10 w-10 rounded-lg object-contain"
-                            unoptimized
-                          />
-                        ) : (
-                          <span className="font-display text-2xl text-white">{tool.name?.[0]?.toUpperCase() || "?"}</span>
+                        {starsLabel && (
+                          <span className="font-mono text-xs font-semibold text-amber-300">
+                            ★ {starsLabel}
+                          </span>
                         )}
                       </div>
-                      <div className="min-w-0 flex-1 space-y-2 pt-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-100">
-                            {tool.category || "Resource"}
+
+                      {/* Real Product UI Screenshot (only when captured — zero placeholder boxes) */}
+                      {screenshot?.isRealUi && (
+                        <Link
+                          href={toolUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group block overflow-hidden rounded-2xl border border-white/10 bg-[#111318]"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={screenshot.src}
+                            alt={`${tool.name} live interface screenshot`}
+                            width={1280}
+                            height={720}
+                            loading="lazy"
+                            className="h-auto w-full object-cover transition duration-300 group-hover:scale-[1.01]"
+                          />
+                        </Link>
+                      )}
+
+                      <p className="text-sm sm:text-base leading-relaxed text-white/75">
+                        {stripMarkdown(tool.description ?? "")}
+                      </p>
+
+                      {/* Clean Inline Spec Row */}
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/55">
+                        {tool.category && (
+                          <span>
+                            Category: <strong className="font-medium text-white/85">{tool.category}</strong>
                           </span>
-                          {starsLabel && (
-                            <span className="inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-                              ★ {starsLabel}
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="font-display text-2xl text-white transition-colors group-hover:text-cyan-400">
-                          <Link
-                            href={toolUrl}
+                        )}
+                        {formattedLic && (
+                          <span>
+                            License: <strong className="font-mono font-medium text-white/85">{formattedLic}</strong>
+                          </span>
+                        )}
+                        {tool.language && (
+                          <span>
+                            Language: <strong className="font-mono font-medium text-white/85">{tool.language}</strong>
+                          </span>
+                        )}
+                        {commitLabel && (
+                          <span className="text-emerald-300/90">
+                            Active · {commitLabel}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Crisp Action Row */}
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <Link
+                          href={toolUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400 px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-300"
+                        >
+                          {isApproved ? `View ${tool.name} Specs & Docker →` : `Visit ${tool.name} ↗`}
+                        </Link>
+                        {isApproved && isHttpUrl(tool.url) && (
+                          <a
+                            href={tool.url}
                             target="_blank"
                             rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#14171c] px-3.5 py-2 text-xs font-medium text-white/80 transition hover:border-white/30 hover:text-white"
                           >
-                            {tool.name}
-                          </Link>
-                        </h3>
+                            Official Site ↗
+                          </a>
+                        )}
                       </div>
                     </div>
-                    <p className="mt-5 text-sm leading-7 text-white/70 line-clamp-3">
-                      {stripMarkdown(tool.description ?? "")}
-                    </p>
-                    <div className="mt-4 flex flex-wrap gap-2 text-xs text-white/60">
-                      {formattedLic && (
-                        <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 font-mono text-white/80">
-                          {formattedLic}
-                        </span>
-                      )}
-                      {tool.language && (
-                        <span className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-cyan-200/80">
-                          {tool.language}
-                        </span>
-                      )}
-                      {commitLabel && (
-                        <span className="rounded-md border border-emerald-400/20 bg-emerald-400/5 px-2 py-0.5 text-emerald-300">
-                          Active · {commitLabel}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/10 pt-4 text-xs">
-                    <Link
-                      href={toolUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-full border border-cyan-400/35 bg-cyan-400/10 px-3.5 py-1.5 font-semibold text-cyan-200 transition hover:bg-cyan-400/20"
-                    >
-                      {isApproved ? "Specs & Docker →" : "Visit Site ↗"}
-                    </Link>
-                    {isApproved && isHttpUrl(tool.url) && (
-                      <a
-                        href={tool.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-full border border-white/15 px-3.5 py-1.5 font-medium text-white/75 transition hover:border-white/35 hover:text-white"
-                      >
-                        Official Website / Repo ↗
-                      </a>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {(page.why_open_source || page.how_to_choose) && (
-        <section className="grid gap-6 md:grid-cols-2">
-          {page.why_open_source && (
-            <div className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 md:p-8">
-              <p className="text-xs uppercase tracking-[0.22em] text-cyan-300/80 font-semibold">Why Self-Host</p>
-              <h2 className="mt-2 font-display text-2xl text-white">Why Choose Open Source?</h2>
-              <p className="mt-3 text-sm leading-7 text-white/70">{page.why_open_source}</p>
-            </div>
-          )}
-          {page.how_to_choose && (
-            <div className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 md:p-8">
-              <p className="text-xs uppercase tracking-[0.22em] text-emerald-300/80 font-semibold">Selection Guide</p>
-              <h2 className="mt-2 font-display text-2xl text-white">How to Choose the Right Stack</h2>
-              <p className="mt-3 text-sm leading-7 text-white/70">{page.how_to_choose}</p>
-            </div>
-          )}
-        </section>
-      )}
-
-      {Array.isArray(page.related_vs_slugs) && page.related_vs_slugs.length > 0 && (
-        <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 md:p-8">
-          <p className="text-xs uppercase tracking-[0.22em] text-white/40 font-semibold">Head-to-Head</p>
-          <h2 className="mt-2 font-display text-2xl text-white">Related Comparisons</h2>
-          <div className="mt-4 flex flex-wrap gap-3">
-            {page.related_vs_slugs.map((vsSlug: string) => (
-              <Link
-                key={vsSlug}
-                href={`/vs/${vsSlug}`}
-                className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-400/20"
-              >
-                {vsSlug.replace(/-vs-/g, " vs ").replace(/-/g, " ")} →
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {(page.cta_text || page.cta_href) && (
-        <section className="flex flex-wrap items-center justify-center gap-4 text-center">
-          <Link
-            href={page.cta_href || "/free-tools"}
-            className="inline-flex items-center justify-center rounded-full bg-cyan-300 px-6 py-3 text-sm font-semibold text-slate-900 transition hover:bg-cyan-200"
-          >
-            {page.cta_text || "Explore All Open-Source Tools"}
-          </Link>
-          <Link
-            href="/alternatives"
-            className="inline-flex items-center justify-center rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white/85 transition hover:border-white/40"
-          >
-            Browse SaaS Alternatives →
-          </Link>
-        </section>
-      )}
-
-      {/* ── Frequently Asked Questions ── */}
-      {guideFaqs.length > 0 && (
-        <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 md:p-8">
-          <p className="text-xs uppercase tracking-[0.22em] text-white/40 font-semibold">FAQ</p>
-          <h2 className="mt-1 font-display text-2xl text-white">
-            Frequently Asked Questions
-          </h2>
-          <div className="mt-5 space-y-3">
-            {guideFaqs.map((faq, idx) => (
-              <details
-                key={idx}
-                className="group rounded-2xl border border-white/10 bg-white/[0.02] p-4 open:border-cyan-400/30 open:bg-white/[0.04] transition-colors"
-              >
-                <summary className="cursor-pointer list-none flex items-center justify-between text-sm sm:text-base font-semibold text-white/90 group-hover:text-cyan-200">
-                  <span>{faq.q}</span>
-                  <span className="text-xs text-white/40 group-open:rotate-180 transition-transform ml-3">▼</span>
-                </summary>
-                <p className="mt-3 text-xs sm:text-sm leading-relaxed text-white/70">
-                  {faq.a}
-                </p>
-              </details>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* More Best-of Open-Source Buyer Guides */}
-      <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 md:p-8">
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
-          <div>
-            <p className="text-xs uppercase tracking-[0.22em] text-cyan-300/80 font-semibold">
-              From the Blog
-            </p>
-            <h2 className="mt-1 font-display text-2xl text-white">
-              More Open-Source Buyer Guides
-            </h2>
-          </div>
-          <Link
-            href="/blog"
-            className="text-xs font-semibold text-cyan-300 transition hover:text-cyan-200"
-          >
-            View All in Blog →
-          </Link>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {BEST_TOOL_GUIDES.filter((g) => g.slug !== slug).slice(0, 4).map((guide) => (
-            <Link
-              key={guide.slug}
-              href={guide.href}
-              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-black/30 p-4 transition hover:border-cyan-400/35 hover:bg-white/[0.04]"
-            >
-              <div>
-                <span className="inline-flex rounded-full border border-cyan-400/20 bg-cyan-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-cyan-200">
-                  {guide.category}
-                </span>
-                <h3 className="mt-2 font-display text-base font-semibold text-white transition group-hover:text-cyan-300">
-                  {guide.title}
-                </h3>
+                  );
+                })}
               </div>
-              <p className="mt-2 text-xs text-white/50 truncate">
-                Stack: <span className="text-cyan-200/85">{guide.topTools}</span>
+            </section>
+          )}
+
+          {/* ── Flat Editorial Decision Guide (No Bulging 2-Col Boxes) ── */}
+          {page.why_open_source && (
+            <section id="why-open-source" className="scroll-mt-24 border-t border-white/10 pt-6">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">
+                Why Self-Host
               </p>
-            </Link>
-          ))}
-        </div>
-      </section>
+              <h2 className="mt-1 font-display text-2xl font-bold text-white">
+                Why Choose Open Source?
+              </h2>
+              <p className="mt-3 text-sm sm:text-base leading-relaxed text-white/70">
+                {page.why_open_source}
+              </p>
+            </section>
+          )}
+
+          {page.how_to_choose && (
+            <section id="how-to-choose" className="scroll-mt-24 border-t border-white/10 pt-6">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-300/80">
+                Selection Guide
+              </p>
+              <h2 className="mt-1 font-display text-2xl font-bold text-white">
+                How to Choose the Right Stack
+              </h2>
+              <p className="mt-3 text-sm sm:text-base leading-relaxed text-white/70">
+                {page.how_to_choose}
+              </p>
+            </section>
+          )}
+
+          {/* ── Plain-Text Hairline FAQ ── */}
+          {guideFaqs.length > 0 && (
+            <section id="guide-faq" className="scroll-mt-24 border-t border-white/10 pt-6">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">
+                Questions
+              </p>
+              <div className="mt-4 divide-y divide-white/[0.08]">
+                {guideFaqs.map((faq, idx) => (
+                  <div key={idx} className="py-4 first:pt-0">
+                    <h3 className="font-display text-sm sm:text-base font-semibold text-white">
+                      {faq.q}
+                    </h3>
+                    <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-white/65">
+                      {faq.a}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* ── Related Comparisons & More Buyer Guides (Flat) ── */}
+          {Array.isArray(page.related_vs_slugs) && page.related_vs_slugs.length > 0 && (
+            <section className="space-y-2.5 border-t border-white/10 pt-6">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                Related Head-to-Head Comparisons
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {page.related_vs_slugs.map((vsSlug: string) => (
+                  <Link
+                    key={vsSlug}
+                    href={`/vs/${vsSlug}`}
+                    className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-medium text-white/80 transition hover:border-white/35 hover:text-white"
+                  >
+                    {vsSlug.replace(/-vs-/g, " vs ").replace(/-/g, " ")} →
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="space-y-3 border-t border-white/10 pt-6">
+            <div className="flex items-center justify-between">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                More Buyer Guides
+              </p>
+              <Link
+                href="/blog"
+                className="text-xs font-medium text-sky-300 transition hover:text-sky-200"
+              >
+                All guides →
+              </Link>
+            </div>
+            <div className="divide-y divide-white/[0.08]">
+              {BEST_TOOL_GUIDES.filter((g) => g.slug !== slug)
+                .slice(0, 4)
+                .map((guide) => (
+                  <Link
+                    key={guide.slug}
+                    href={guide.href}
+                    className="group flex flex-wrap items-baseline justify-between gap-2 py-3 text-sm transition"
+                  >
+                    <span className="font-medium text-white/85 group-hover:text-sky-300 transition">
+                      {guide.title}
+                    </span>
+                    <span className="text-xs text-white/45">{guide.category}</span>
+                  </Link>
+                ))}
+            </div>
+          </section>
+        </article>
+
+        {/* ── Slim Sticky Table of Contents Rail (Desktop Only) ── */}
+        <aside aria-label="In this guide" className="hidden lg:block">
+          <div className="sticky top-24 space-y-5 border-l border-white/10 pl-5 text-xs">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
+              In This Guide
+            </p>
+            <nav className="space-y-2">
+              {tools.length > 0 && (
+                <a
+                  href="#at-a-glance"
+                  className="block text-white/60 transition hover:text-white"
+                >
+                  At a Glance Table
+                </a>
+              )}
+              {tools.map((tool: any, idx: number) => (
+                <a
+                  key={`toc-${tool.id}`}
+                  href={`#tool-${tool.slug || idx}`}
+                  className="block truncate text-white/60 transition hover:text-white"
+                >
+                  {idx + 1}. {tool.name}
+                </a>
+              ))}
+              {page.why_open_source && (
+                <a
+                  href="#why-open-source"
+                  className="block text-white/60 transition hover:text-white"
+                >
+                  Why Open Source?
+                </a>
+              )}
+              {page.how_to_choose && (
+                <a
+                  href="#how-to-choose"
+                  className="block text-white/60 transition hover:text-white"
+                >
+                  How to Choose
+                </a>
+              )}
+              {guideFaqs.length > 0 && (
+                <a
+                  href="#guide-faq"
+                  className="block text-white/60 transition hover:text-white"
+                >
+                  Questions
+                </a>
+              )}
+            </nav>
+
+            <div className="border-t border-white/10 pt-4 space-y-2">
+              <Link
+                href="/free-tools"
+                className="block font-medium text-sky-300 hover:text-sky-200 transition"
+              >
+                Explore All Tools →
+              </Link>
+              <Link
+                href="/alternatives"
+                className="block text-white/60 hover:text-white transition"
+              >
+                SaaS Alternatives →
+              </Link>
+            </div>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

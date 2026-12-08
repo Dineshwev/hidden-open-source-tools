@@ -127,19 +127,14 @@ export default function Navbar() {
           className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
         >
-          <Logo size={30} className="rounded-lg shadow-glow-sm" />
-          <div className="flex flex-col">
-            <span className="font-display text-[11px] uppercase tracking-[0.26em] text-[color:var(--nav-muted)]">
-              The Cloud
-            </span>
-            <span className="font-display text-base font-bold leading-none text-gradient">
-              Rain
-            </span>
-          </div>
+          <Logo size={30} className="rounded-lg" />
+          <span className="font-display text-sm sm:text-base font-semibold tracking-tight text-white">
+            The Cloud Rain
+          </span>
         </Link>
 
         {/* Desktop Primary Nav Links */}
-        <div className="hidden items-center gap-1 lg:flex xl:gap-2">
+        <div className="hidden items-center gap-1 lg:flex xl:gap-1.5">
           {primaryDesktopLinks.map(({ href, label }) => {
             const active = isActive(href);
 
@@ -147,10 +142,10 @@ export default function Navbar() {
               <Link
                 key={href}
                 href={href}
-                className={`inline-flex items-center rounded-full px-3.5 py-1.5 text-xs xl:text-sm font-medium transition-all duration-200 ${
+                className={`inline-flex items-center rounded-lg px-3 py-1.5 text-xs xl:text-sm font-medium transition-colors duration-150 ${
                   active
-                    ? "border border-cyan-400/30 bg-cyan-400/10 text-cyan-200 font-semibold"
-                    : "border border-transparent text-[color:var(--nav-muted)] hover:border-white/10 hover:bg-white/5 hover:text-white"
+                    ? "bg-white/10 text-white font-semibold"
+                    : "text-[color:var(--nav-muted)] hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
                 <span>{label}</span>
@@ -178,9 +173,9 @@ export default function Navbar() {
           {/* Submit Tool Button */}
           <Link
             href="/upload"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3.5 py-1.5 text-xs font-semibold text-cyan-200 transition-all hover:bg-cyan-400/20 hover:text-white"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:border-white/30 hover:bg-white/10"
           >
-            <PlusCircle className="h-3.5 w-3.5" />
+            <PlusCircle className="h-3.5 w-3.5 text-white/75" />
             <span>Submit Tool</span>
           </Link>
 

@@ -2,16 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Star, Zap, Search, ShieldCheck, DollarSign, Cpu, ChevronDown, Layers, Check } from "lucide-react";
+import { ArrowRight, Star, Search, ShieldCheck, Layers, Cpu } from "lucide-react";
 import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
 import { getReplacedSaaS } from "@/lib/saas-replacements-map";
 import { PRICING_TIER_META, resolveToolPricingTier } from "@/lib/tool-pricing-tier";
-import { getToolLogoSrc } from "@/lib/tool-visuals";
+import { getSaasLogoSrc, getToolLogoSrc } from "@/lib/tool-visuals";
 import { BEST_TOOL_GUIDES } from "@/lib/best-guides";
-import { isToolSaved, toggleSaveTool } from "@/lib/saved-tools";
-
-const SaaSTaxCalculator = dynamic(() => import("./SaaSTaxCalculator"));
 
 const CATEGORIES = [
   { label: "Developer Tools", slug: "developer-tools", count: 116 },
@@ -27,174 +23,111 @@ const CATEGORIES = [
 export const SAAS_REPLACEMENTS = [
   {
     saas: "Notion",
+    slug: "notion",
     replaces: "Docs, wikis & notes",
-    osAlt: "AppFlowy, Memos",
+    osAlt: "AppFlowy, Outline",
     href: "/alternatives/notion",
-    icon: "📝"
   },
   {
     saas: "Firebase",
+    slug: "firebase",
     replaces: "Backend & database",
     osAlt: "Supabase, PocketBase",
     href: "/alternatives/firebase",
-    icon: "🔥"
   },
   {
     saas: "Jira / Linear",
+    slug: "jira",
     replaces: "Issue & project tracking",
-    osAlt: "Plane",
+    osAlt: "Plane, Taiga",
     href: "/alternatives/jira",
-    icon: "📋"
   },
   {
     saas: "Google Analytics",
+    slug: "google-analytics",
     replaces: "Web & traffic analytics",
     osAlt: "Plausible, Umami",
     href: "/alternatives/google-analytics",
-    icon: "📊"
   },
   {
     saas: "Airtable",
+    slug: "airtable",
     replaces: "Databases & spreadsheets",
-    osAlt: "NocoDB",
+    osAlt: "NocoDB, Baserow",
     href: "/alternatives/airtable",
-    icon: "🗃️"
   },
   {
     saas: "Heroku / Vercel",
+    slug: "heroku",
     replaces: "Cloud application PaaS",
-    osAlt: "Coolify",
+    osAlt: "Coolify, Dokploy",
     href: "/alternatives/heroku",
-    icon: "⚡"
   },
   {
     saas: "HubSpot",
+    slug: "hubspot",
     replaces: "Customer CRM & sales",
-    osAlt: "Twenty",
+    osAlt: "Twenty, EspoCRM",
     href: "/alternatives/hubspot",
-    icon: "💼"
   },
   {
     saas: "Algolia",
+    slug: "algolia",
     replaces: "Fast search API",
-    osAlt: "MeiliSearch",
+    osAlt: "Meilisearch, Typesense",
     href: "/alternatives/algolia",
-    icon: "🔍"
   },
   {
     saas: "Datadog",
+    slug: "datadog",
     replaces: "Cloud monitoring & APM",
-    osAlt: "SigNoz, Grafana, Beszel",
+    osAlt: "SigNoz, OpenObserve",
     href: "/alternatives/datadog",
-    icon: "📈"
   },
   {
     saas: "Slack",
+    slug: "slack",
     replaces: "Team chat & collaboration",
-    osAlt: "Mattermost, Rocket.Chat",
+    osAlt: "Mattermost, Zulip",
     href: "/alternatives/slack",
-    icon: "💬"
-  },
-  {
-    saas: "Calendly",
-    replaces: "Scheduling & bookings",
-    osAlt: "Cal.com",
-    href: "/alternatives/calendly",
-    icon: "📅"
-  },
-  {
-    saas: "DocuSign",
-    replaces: "Electronic signatures",
-    osAlt: "Docuseal, OpenSign",
-    href: "/alternatives/docusign",
-    icon: "✍️"
   },
   {
     saas: "Postman",
+    slug: "postman",
     replaces: "API testing & collections",
     osAlt: "Bruno, Hoppscotch",
     href: "/alternatives/postman",
-    icon: "🚀"
-  },
-  {
-    saas: "Retool",
-    replaces: "Internal developer tools",
-    osAlt: "Windmill, ToolJet, Appsmith",
-    href: "/alternatives/retool",
-    icon: "🛠️"
-  },
-  {
-    saas: "Salesforce",
-    replaces: "Enterprise CRM & leads",
-    osAlt: "Twenty, SuiteCRM",
-    href: "/alternatives/salesforce",
-    icon: "🏢"
-  },
-  {
-    saas: "Auth0 / Okta",
-    replaces: "SSO & authentication",
-    osAlt: "Authentik, Keycloak",
-    href: "/alternatives/auth0",
-    icon: "🔐"
-  },
-  {
-    saas: "Mailchimp",
-    replaces: "Newsletters & marketing",
-    osAlt: "Listmonk, Mautic",
-    href: "/alternatives/mailchimp",
-    icon: "✉️"
-  },
-  {
-    saas: "Sentry",
-    replaces: "Error & crash monitoring",
-    osAlt: "GlitchTip, Highlight",
-    href: "/alternatives/sentry",
-    icon: "🐛"
-  },
-  {
-    saas: "Redis",
-    replaces: "In-memory caching & queues",
-    osAlt: "Dragonfly",
-    href: "/alternatives/redis",
-    icon: "⚡"
-  },
-  {
-    saas: "Terraform",
-    replaces: "Infrastructure as Code",
-    osAlt: "OpenTofu",
-    href: "/alternatives/terraform",
-    icon: "🏗️"
   },
   {
     saas: "1Password",
+    slug: "1password",
     replaces: "Team password manager",
     osAlt: "Vaultwarden, Passbolt",
     href: "/alternatives/1password",
-    icon: "🔑"
-  },
-  {
-    saas: "Buffer",
-    replaces: "AI social media scheduling",
-    osAlt: "Postiz",
-    href: "/alternatives/buffer",
-    icon: "📱"
-  },
-  {
-    saas: "Docker Desktop",
-    replaces: "Local container engine",
-    osAlt: "Podman, Portainer",
-    href: "/alternatives/docker-desktop",
-    icon: "🐳"
   },
 ];
 
 export const TRENDING_VS_COMPARISONS = [
   {
+    slug: "plausible-vs-google-analytics",
+    toolA: "Plausible",
+    toolB: "Google Analytics",
+    badge: "Web Analytics",
+    hook: "Lightweight GDPR-ready cookieless analytics vs GA4 behavioral funnels.",
+  },
+  {
+    slug: "bruno-vs-hoppscotch",
+    toolA: "Bruno",
+    toolB: "Hoppscotch",
+    badge: "API Clients",
+    hook: "Offline Git-native .bru collections vs fast self-hosted web & PWA workspaces.",
+  },
+  {
     slug: "coolify-vs-vercel",
     toolA: "Coolify",
     toolB: "Vercel",
     badge: "Self-Hosted PaaS",
-    hook: "Git push-to-deploy, preview PRs & auto-SSL on a $5 VPS without bandwidth markups.",
+    hook: "Git push-to-deploy, preview PRs & auto-SSL on your own Linux server.",
   },
   {
     slug: "dokploy-vs-vercel",
@@ -208,71 +141,48 @@ export const TRENDING_VS_COMPARISONS = [
     toolA: "Plane",
     toolB: "Linear",
     badge: "Issue Tracking",
-    hook: "Self-hosted cycles, roadmaps, and Jira migration with $0 per-seat fees.",
-  },
-  {
-    slug: "openobserve-vs-datadog",
-    toolA: "OpenObserve",
-    toolB: "Datadog",
-    badge: "140x Lower Log Cost",
-    hook: "Rust + S3 Parquet log & trace ingestion replacing $15/host Datadog bills.",
-  },
-  {
-    slug: "signoz-vs-datadog",
-    toolA: "SigNoz",
-    toolB: "Datadog",
-    badge: "OpenTelemetry APM",
-    hook: "Native OpenTelemetry traces, metrics, and logs backed by fast ClickHouse storage.",
-  },
-  {
-    slug: "authentik-vs-auth0",
-    toolA: "Authentik",
-    toolB: "Auth0",
-    badge: "Enterprise SSO",
-    hook: "Visual SAML/OIDC flows and MFA in Docker without Auth0's steep MAU pricing cliff.",
+    hook: "Self-hosted cycles, roadmaps, and Jira migration with full data ownership.",
   },
   {
     slug: "pocketbase-vs-supabase",
     toolA: "PocketBase",
     toolB: "Supabase",
-    badge: "1-Binary vs Postgres",
-    hook: "Compare <100MB Go + SQLite simplicity against multi-container Postgres & pgvector.",
+    badge: "Open-Source BaaS",
+    hook: "Single-binary Go + SQLite simplicity vs full multi-container Postgres & pgvector.",
   },
   {
-    slug: "bruno-vs-postman",
-    toolA: "Bruno",
-    toolB: "Postman",
-    badge: "Git-Native API Client",
-    hook: "Offline plain-text .bru collections committed straight to Git — zero forced cloud sync.",
+    slug: "openobserve-vs-signoz",
+    toolA: "OpenObserve",
+    toolB: "SigNoz",
+    badge: "Observability",
+    hook: "Rust + S3 Parquet log compression vs ClickHouse distributed trace flamegraphs.",
   },
   {
-    slug: "docuseal-vs-docusign",
-    toolA: "DocuSeal",
-    toolB: "DocuSign",
-    badge: "Free eSignatures",
-    hook: "Unlimited legally binding PDF envelope signing in Docker vs $40/seat DocuSign limits.",
-  },
-  {
-    slug: "appflowy-vs-notion",
-    toolA: "AppFlowy",
-    toolB: "Notion",
-    badge: "Local-First Docs",
-    hook: "Rust + Flutter offline speed and self-hosted workspace privacy without per-user fees.",
-  },
-  {
-    slug: "twenty-vs-hubspot",
-    toolA: "Twenty",
-    toolB: "HubSpot",
-    badge: "Open-Source CRM",
-    hook: "Modern Notion-style CRM with GraphQL APIs and self-hosted Postgres vs $90/seat HubSpot.",
+    slug: "authentik-vs-auth0",
+    toolA: "Authentik",
+    toolB: "Auth0",
+    badge: "Identity & SSO",
+    hook: "Visual SAML/OIDC flows and MFA in Docker with full self-hosted control.",
   },
   {
     slug: "baserow-vs-airtable",
     toolA: "Baserow",
     toolB: "Airtable",
-    badge: "100k+ Row No-Code DB",
-    hook: "PostgreSQL-backed smart spreadsheets without Airtable's 50,000-record cap.",
+    badge: "No-Code Database",
+    hook: "PostgreSQL-backed smart spreadsheets without 50,000-record workspace caps.",
   },
+];
+
+const HERO_SAAS_SHORTCUTS = [
+  { name: "Airtable", slug: "airtable" },
+  { name: "Jira", slug: "jira" },
+  { name: "Notion", slug: "notion" },
+  { name: "Zapier", slug: "zapier" },
+  { name: "Firebase", slug: "firebase" },
+  { name: "Google Analytics", slug: "google-analytics" },
+  { name: "Heroku", slug: "heroku" },
+  { name: "Datadog", slug: "datadog" },
+  { name: "1Password", slug: "1password" },
 ];
 
 const FEATURED_TABS = [
@@ -376,32 +286,32 @@ function ToolCard({ tool }: { tool: Tool }) {
       href={`/tools/${tool.slug}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="group relative flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.02] p-5 transition-all duration-200 hover:-translate-y-1 hover:border-cyan-400/30 hover:bg-white/[0.05] hover:shadow-lg hover:shadow-cyan-500/5"
+      className="group relative flex flex-col justify-between rounded-2xl border border-white/10 bg-[#14171c] p-5 transition-colors duration-200 hover:border-white/25"
     >
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 p-1.5 transition-colors group-hover:border-cyan-400/30">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#0d0f12] p-1.5">
               {logoSrc ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={logoSrc}
                   alt={tool.name}
                   onError={() => setImgFailed(true)}
-                  className="h-full w-full rounded-lg object-contain"
+                  className="h-full w-full rounded object-contain"
                 />
               ) : (
-                <span className="text-base font-bold text-white group-hover:text-cyan-300">
+                <span className="text-sm font-bold text-white group-hover:text-sky-300">
                   {tool.name[0]?.toUpperCase() || "?"}
                 </span>
               )}
             </div>
 
             <div className="min-w-0 flex-1">
-              <h3 className="truncate font-display text-base font-semibold text-white transition-colors group-hover:text-cyan-300">
+              <h3 className="truncate font-display text-base font-semibold text-white transition-colors group-hover:text-sky-300">
                 {tool.name}
               </h3>
-              <p className="truncate text-xs font-medium text-cyan-300/80 uppercase tracking-wider">
+              <p className="truncate text-[11px] font-medium text-white/45 uppercase tracking-wider">
                 {tool.category}
               </p>
             </div>
@@ -409,7 +319,7 @@ function ToolCard({ tool }: { tool: Tool }) {
 
           <div className="flex shrink-0 items-center gap-1.5">
             {(tool.github_stars ?? 0) > 0 && (
-              <div className="flex items-center gap-1 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-xs font-medium text-amber-300">
+              <div className="flex items-center gap-1 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-xs font-mono font-medium text-amber-300">
                 <Star className="h-3 w-3 fill-amber-300/40 text-amber-300" />
                 <span>
                   {(tool.github_stars ?? 0) >= 1000
@@ -419,7 +329,7 @@ function ToolCard({ tool }: { tool: Tool }) {
               </div>
             )}
             <span
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${pricingBadge.className}`}
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${pricingBadge.className}`}
               title={pricingBadge.title}
             >
               {pricingBadge.label}
@@ -427,7 +337,7 @@ function ToolCard({ tool }: { tool: Tool }) {
           </div>
         </div>
 
-        <p className="mt-3.5 line-clamp-2 text-sm leading-relaxed text-white/60">
+        <p className="mt-3 line-clamp-2 text-xs sm:text-sm leading-relaxed text-white/60">
           {stripMarkdown(tool.description ?? "") || "Curated open-source tool for modern workflows."}
         </p>
 
@@ -441,10 +351,10 @@ function ToolCard({ tool }: { tool: Tool }) {
         )}
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-xs text-white/40">
-        <span className="truncate max-w-[140px]">{domain || "open-source"}</span>
-        <span className="inline-flex items-center gap-1 text-cyan-300 group-hover:translate-x-0.5 transition-transform">
-          Details <ArrowRight className="h-3 w-3" />
+      <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3 text-xs text-white/45">
+        <span className="truncate max-w-[140px] font-mono text-[11px]">{domain || "open-source"}</span>
+        <span className="inline-flex items-center gap-1 font-medium text-sky-300 group-hover:translate-x-0.5 transition-transform">
+          Specs <ArrowRight className="h-3 w-3" />
         </span>
       </div>
     </Link>
@@ -463,7 +373,6 @@ export default function HomeDesktopLanding({
   const router = useRouter();
   const [tools, setTools] = useState<Tool[]>(initialTools || []);
   const [totalCount, setTotalCount] = useState(initialCount || 479);
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<FeaturedTabKey>("all");
 
@@ -475,23 +384,19 @@ export default function HomeDesktopLanding({
   const faqs = [
     {
       q: "What is The Cloud Rain?",
-      a: `A curated directory of ${totalCount}+ open-source tools, self-hosted software, and free alternatives to expensive SaaS products. Every tool is manually reviewed before being added.`,
+      a: `An independent, curated directory of ${totalCount}+ open-source tools, self-hosted software, and practical alternatives to proprietary SaaS. Every listing includes verified GitHub telemetry, SPDX license checks, and Docker self-hosting guides.`,
     },
     {
-      q: "Are all tools completely free?",
-      a: "Most tools are open-source and free to self-host. Some offer managed cloud-hosted versions with free tiers. Always check the individual tool's license before deploying in production.",
+      q: "Are all listed tools free to self-host?",
+      a: "Most tools are open-source and free to self-host on your own Linux VPS or Docker infrastructure. Some offer optional managed cloud tiers—always check the SPDX license listed on each tool page before production deployment.",
     },
     {
       q: "How is this different from GitHub Awesome lists?",
-      a: "Awesome lists are raw link dumps. The Cloud Rain adds verified star counts, category filtering, SaaS comparison pages, and practical evaluation metrics to help you make decisions faster.",
+      a: "Awesome lists are unmaintained link dumps. The Cloud Rain tracks live GitHub star and commit activity, side-by-side head-to-head comparisons, Docker Compose quickstarts, and structured SaaS replacement hubs.",
     },
     {
-      q: "How often are new tools added?",
-      a: "New tools are added continuously through our review pipeline. You can also submit new tools via the Upload page.",
-    },
-    {
-      q: "Can I replace Jira, Firebase, or HubSpot with open-source tools?",
-      a: "Yes. Check the 'Comparisons' and 'Alternatives' pages for side-by-side breakdowns of open-source alternatives like Plane, Supabase, and Twenty with feature comparisons.",
+      q: "Can I submit an open-source project?",
+      a: "Yes. Maintainers and developers can submit any active open-source repository via the Submit Tool page for editorial review.",
     },
   ];
 
@@ -520,155 +425,161 @@ export default function HomeDesktopLanding({
   };
 
   return (
-    <div className="space-y-16 pb-20">
-      {/* ── Hero Section ── */}
-      <section className="pt-8 pb-4">
-        <div className="max-w-4xl space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-400/10 px-3.5 py-1.5 text-xs text-cyan-300 font-medium tracking-wide">
-            <Zap className="h-3.5 w-3.5" />
-            <span>{totalCount}+ curated open-source tools & SaaS alternatives</span>
-          </div>
-
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight text-white">
-            Find open source alternatives<br />
-            <span className="text-white/40">to every SaaS you pay for</span>
-          </h1>
-
-          <p className="text-base sm:text-lg text-white/60 leading-relaxed max-w-2xl">
-            A curated directory of lightweight, privacy-focused open source software and self-hostable tools for developers. No paywalls, no vendor lock-in — just great software.
+    <div className="space-y-14 pb-20">
+      {/* ── Clean Editorial Hero ── */}
+      <section className="pt-8 pb-2">
+        <div className="max-w-4xl space-y-5">
+          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-sky-300/85">
+            <span className="h-1.5 w-1.5 rounded-full bg-sky-400" aria-hidden="true" />
+            <span>{totalCount}+ verified open-source tools &amp; SaaS alternatives</span>
           </p>
 
-          {/* Interactive Hero Search Bar */}
-          <form onSubmit={handleSearchSubmit} className="pt-2 max-w-2xl">
-            <div className="relative flex items-center rounded-2xl border border-white/15 bg-white/[0.04] p-1.5 transition-all focus-within:border-cyan-400/60 focus-within:bg-white/[0.07] focus-within:shadow-lg focus-within:shadow-cyan-500/10">
-              <Search className="ml-3.5 h-5 w-5 text-white/40 shrink-0" />
+          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight text-white">
+            Find open-source alternatives<br />
+            <span className="text-white/40">to every SaaS you rely on</span>
+          </h1>
+
+          <p className="text-base sm:text-lg text-white/65 leading-relaxed max-w-2xl">
+            Curated, self-hostable developer software with live GitHub telemetry, verified SPDX licenses, Docker Compose quickstarts, and honest side-by-side comparisons.
+          </p>
+
+          {/* Search Bar */}
+          <form onSubmit={handleSearchSubmit} className="pt-1 max-w-2xl">
+            <div className="relative flex items-center rounded-xl border border-white/15 bg-[#14171c] p-1.5 transition-colors focus-within:border-sky-400/60">
+              <Search className="ml-3 h-4 w-4 text-white/40 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search tools or SaaS (e.g. Supabase, Jira, PostHog, Docker)..."
-                className="w-full bg-transparent px-3 py-2 text-sm sm:text-base text-white placeholder-white/40 focus:outline-none"
+                className="w-full bg-transparent px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none"
               />
               <button
                 type="submit"
-                className="shrink-0 rounded-xl bg-cyan-300 px-5 py-2.5 text-sm font-semibold text-slate-900 transition hover:bg-cyan-200"
+                className="shrink-0 rounded-lg bg-sky-400 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-950 transition hover:bg-sky-300"
               >
                 Search
               </button>
             </div>
 
-            {/* Popular Alternatives Quick-Filter Pill Bar */}
+            {/* Real SaaS Logo Shortcuts (Zero Emojis) */}
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium uppercase tracking-wider text-white/40 flex items-center gap-1">
-                <span>Top SaaS Replacements:</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-white/40">
+                Replace:
               </span>
-              {[
-                { name: "Airtable", slug: "airtable", icon: "🗃️" },
-                { name: "Jira / Linear", slug: "jira", icon: "📋" },
-                { name: "Notion", slug: "notion", icon: "📝" },
-                { name: "Zapier", slug: "zapier", icon: "⚡" },
-                { name: "Firebase", slug: "firebase", icon: "🔥" },
-                { name: "Google Analytics", slug: "google-analytics", icon: "📊" },
-                { name: "Heroku / Vercel", slug: "heroku", icon: "🚀" },
-                { name: "Datadog", slug: "datadog", icon: "📈" },
-                { name: "1Password", slug: "1password", icon: "🔐" },
-              ].map((saas) => (
-                <Link
-                  key={saas.slug}
-                  href={`/alternatives/${saas.slug}`}
-                  className="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-white/70 transition hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200"
-                >
-                  <span className="text-xs">{saas.icon}</span>
-                  <span>{saas.name}</span>
-                  <span className="text-white/30 group-hover:text-cyan-300 group-hover:translate-x-0.5 transition-transform text-[10px]">→</span>
-                </Link>
-              ))}
+              {HERO_SAAS_SHORTCUTS.map((saas) => {
+                const iconSrc = getSaasLogoSrc(saas.slug);
+                return (
+                  <Link
+                    key={saas.slug}
+                    href={`/alternatives/${saas.slug}`}
+                    className="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#14171c] px-3 py-1 text-xs text-white/75 transition hover:border-white/25 hover:text-white"
+                  >
+                    {iconSrc && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={iconSrc}
+                        alt=""
+                        width={14}
+                        height={14}
+                        className="h-3.5 w-3.5 rounded object-contain"
+                      />
+                    )}
+                    <span>{saas.name}</span>
+                  </Link>
+                );
+              })}
               <Link
                 href="/alternatives"
-                className="inline-flex items-center gap-1 rounded-full border border-cyan-400/30 bg-cyan-400/15 px-3 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-400/25 transition"
+                className="inline-flex items-center gap-1 rounded-full border border-sky-400/25 bg-sky-400/10 px-3 py-1 text-xs font-medium text-sky-300 hover:border-sky-400/45 hover:text-sky-200 transition"
               >
-                <span>All Alternatives</span>
-                <span>→</span>
+                <span>All 85+ →</span>
               </Link>
             </div>
           </form>
         </div>
       </section>
 
-      {/* ── Trust / Value Pillars ── */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-400">
-            <DollarSign className="h-5 w-5" />
+      {/* ── Flat Editorial Value Strip (Zero Bulging Boxes) ── */}
+      <section className="grid grid-cols-1 gap-6 border-t border-white/10 pt-8 sm:grid-cols-3">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-2 text-sky-300">
+            <ShieldCheck className="h-4 w-4" />
+            <h2 className="font-display text-sm font-semibold text-white">Verified Telemetry &amp; Licenses</h2>
           </div>
-          <h2 className="mt-3 font-display text-base font-semibold text-white">$0 Subscriptions</h2>
-          <p className="mt-1 text-xs sm:text-sm text-white/60 leading-relaxed">
-            Eliminate recurring SaaS bills with battle-tested open-source alternatives and self-hosted deployments.
+          <p className="text-xs sm:text-sm text-white/55 leading-relaxed">
+            Every listing tracks real GitHub stars, commit freshness, and SPDX license clarity—no stale link dumps.
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-400">
-            <ShieldCheck className="h-5 w-5" />
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-2 text-emerald-300">
+            <Layers className="h-4 w-4" />
+            <h2 className="font-display text-sm font-semibold text-white">Docker &amp; Self-Hosting Specs</h2>
           </div>
-          <h2 className="mt-3 font-display text-base font-semibold text-white">Full Data Ownership</h2>
-          <p className="mt-1 text-xs sm:text-sm text-white/60 leading-relaxed">
-            Keep sensitive customer data and source code under your control with privacy-first infrastructure.
+          <p className="text-xs sm:text-sm text-white/55 leading-relaxed">
+            Ready-to-run Docker Compose templates and baseline VPS sizing so you can deploy on your own server in minutes.
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-400/10 text-purple-400">
-            <Cpu className="h-5 w-5" />
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-2 text-white/80">
+            <Cpu className="h-4 w-4" />
+            <h2 className="font-display text-sm font-semibold text-white">Honest Side-by-Side Verdicts</h2>
           </div>
-          <h2 className="mt-3 font-display text-base font-semibold text-white">Lightweight & Fast</h2>
-          <p className="mt-1 text-xs sm:text-sm text-white/60 leading-relaxed">
-            No enterprise bloatware or forced feature gating. Streamlined software designed for builders.
+          <p className="text-xs sm:text-sm text-white/55 leading-relaxed">
+            Direct engineering comparisons covering architecture trade-offs, maintenance health, and real-world fit.
           </p>
         </div>
       </section>
 
       {/* ── Browse by Category ── */}
-      <section>
+      <section className="border-t border-white/10 pt-8">
         <div className="mb-4 flex items-center justify-between">
-          <p className="text-xs uppercase tracking-[0.25em] text-white/40">Browse by category</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
+            Browse by category
+          </p>
           <Link
             href="/free-tools"
-            className="text-xs text-cyan-300 transition hover:text-cyan-200 flex items-center gap-1"
+            className="text-xs font-medium text-sky-300 transition hover:text-sky-200 flex items-center gap-1"
           >
-            All categories <ArrowRight className="h-3 w-3" />
+            All tools <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-2">
           {CATEGORIES.map((cat) => (
             <Link
               key={cat.slug}
               href={`/categories/${cat.slug}`}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm text-white/70 transition hover:border-cyan-400/40 hover:bg-white/[0.06] hover:text-white"
+              className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#14171c] px-3.5 py-2 text-xs sm:text-sm text-white/75 transition hover:border-white/25 hover:text-white"
             >
               <span>{cat.label}</span>
-              <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-white/40">{cat.count}</span>
+              <span className="font-mono text-[11px] text-white/40">{cat.count}</span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* ── Featured Tools with Interactive Category Filter Tabs ── */}
-      <section>
-        <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      {/* ── Featured Open-Source Tools ── */}
+      <section className="border-t border-white/10 pt-8">
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs uppercase tracking-[0.25em] text-white/40">Featured tools</p>
-            <h2 className="mt-1 font-display text-2xl font-bold text-white">Popular Open-Source Gems</h2>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">
+              Featured Directory
+            </p>
+            <h2 className="mt-1 font-display text-2xl font-bold text-white">
+              Popular Open-Source Projects
+            </h2>
           </div>
           <Link
             href="/free-tools"
-            className="text-xs text-white/50 transition hover:text-cyan-300 flex items-center gap-1"
+            className="text-xs font-medium text-white/55 transition hover:text-white flex items-center gap-1"
           >
             View all {totalCount} tools <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
 
-        {/* Interactive Category Switcher Pills */}
+        {/* Category Switcher Tabs */}
         <div
           role="tablist"
           aria-label="Filter featured open-source tools"
@@ -683,10 +594,10 @@ export default function HomeDesktopLanding({
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => setActiveTab(tab.key)}
-                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
                   isSelected
-                    ? "border-cyan-400/50 bg-cyan-400/15 text-cyan-200 shadow-sm shadow-cyan-500/10"
-                    : "border-white/10 bg-white/[0.03] text-white/65 hover:border-white/25 hover:text-white"
+                    ? "border-sky-400/50 bg-sky-400/15 text-sky-200"
+                    : "border-white/10 bg-[#14171c] text-white/65 hover:border-white/25 hover:text-white"
                 }`}
               >
                 {tab.label}
@@ -704,40 +615,31 @@ export default function HomeDesktopLanding({
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-36 animate-pulse rounded-2xl border border-white/5 bg-white/[0.02]" />
+              <div key={i} className="h-36 animate-pulse rounded-2xl border border-white/5 bg-[#14171c]" />
             ))}
           </div>
         )}
-
-        <div className="mt-8 text-center">
-          <Link
-            href="/free-tools"
-            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 py-3 text-sm font-semibold text-white transition hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-100"
-          >
-            Browse all {totalCount}+ tools in Directory <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
       </section>
 
-      {/* ── Trending Head-to-Head Comparisons (/vs/[slug]) ── */}
-      <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8">
+      {/* ── Trending Head-to-Head Comparisons (Flat Hairline Section) ── */}
+      <section className="border-t border-white/10 pt-8">
         <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
           <div>
-            <p className="text-xs uppercase tracking-[0.25em] text-cyan-300/80 font-semibold">
-              2026 Architecture &amp; Pricing Verdicts
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">
+              Head-to-Head Comparisons
             </p>
             <h2 className="mt-1 font-display text-2xl font-bold text-white">
-              Trending Open-Source vs. SaaS Comparisons
+              Open-Source vs. SaaS Matchups
             </h2>
             <p className="mt-1 text-xs sm:text-sm text-white/55">
-              Side-by-side technical benchmarks, 5-axis radar scores, Docker Compose footprints, and annual cost savings.
+              Side-by-side GitHub metrics, licenses, architecture trade-offs &amp; developer verdicts.
             </p>
           </div>
           <Link
             href="/vs"
-            className="text-xs font-semibold text-cyan-300 transition hover:text-cyan-200 flex items-center gap-1 sm:self-end shrink-0"
+            className="text-xs font-medium text-sky-300 transition hover:text-sky-200 flex items-center gap-1 shrink-0"
           >
-            View all 55+ comparisons <ArrowRight className="h-3.5 w-3.5" />
+            All 55+ comparisons <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
@@ -746,26 +648,26 @@ export default function HomeDesktopLanding({
             <Link
               key={item.slug}
               href={`/vs/${item.slug}`}
-              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-black/40 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-400/35 hover:bg-white/[0.05]"
+              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#14171c] p-4 transition-colors hover:border-white/25"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="inline-flex rounded-full border border-cyan-400/25 bg-cyan-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-200">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-300/80">
                     {item.badge}
                   </span>
-                  <ArrowRight className="h-4 w-4 text-white/30 transition group-hover:translate-x-0.5 group-hover:text-cyan-300 shrink-0" />
+                  <ArrowRight className="h-3.5 w-3.5 text-white/30 transition group-hover:translate-x-0.5 group-hover:text-sky-300 shrink-0" />
                 </div>
-                <h3 className="font-display text-base font-bold text-white transition group-hover:text-cyan-300">
-                  {item.toolA} <span className="font-normal text-cyan-400">vs</span> {item.toolB}
+                <h3 className="font-display text-base font-bold text-white transition group-hover:text-sky-300">
+                  {item.toolA} <span className="font-normal text-white/40">vs</span> {item.toolB}
                 </h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-white/60 line-clamp-2">
                   {item.hook}
                 </p>
               </div>
-              <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between text-[11px]">
-                <span className="text-white/40">5-Axis Radar &amp; Cost Calc</span>
-                <span className="font-semibold text-cyan-200 group-hover:text-white transition">
-                  Read Verdict →
+              <div className="mt-3 pt-2.5 border-t border-white/[0.06] flex items-center justify-between text-[11px]">
+                <span className="text-white/40">Side-by-side matrix</span>
+                <span className="font-medium text-sky-300 group-hover:text-white transition">
+                  Read comparison →
                 </span>
               </div>
             </Link>
@@ -773,54 +675,71 @@ export default function HomeDesktopLanding({
         </div>
       </section>
 
-      {/* ── Top SaaS to Open-Source Replacements ── */}
-      <section className="rounded-3xl border border-white/10 bg-white/[0.02] p-6 sm:p-8">
-        <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      {/* ── Popular SaaS Replacements (Flat Section, Real SaaS Logos, Top 12) ── */}
+      <section className="border-t border-white/10 pt-8">
+        <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
           <div>
-            <p className="text-xs uppercase tracking-[0.25em] text-cyan-300/80 font-semibold">Ditch Vendor Lock-In</p>
-            <h2 className="mt-1 font-display text-2xl font-bold text-white">Popular SaaS Replacements</h2>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">
+              Ditch Vendor Lock-In
+            </p>
+            <h2 className="mt-1 font-display text-2xl font-bold text-white">
+              Popular SaaS Replacements
+            </h2>
           </div>
           <Link
             href="/alternatives"
-            className="text-xs text-white/50 transition hover:text-cyan-300 flex items-center gap-1 sm:self-end"
+            className="text-xs font-medium text-sky-300 transition hover:text-sky-200 flex items-center gap-1"
           >
-            All SaaS alternatives <ArrowRight className="h-3 w-3" />
+            All 85+ SaaS alternatives <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-          {SAAS_REPLACEMENTS.map((item) => (
-            <Link
-              key={item.saas}
-              href={item.href}
-              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.02] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-400/30 hover:bg-white/[0.05]"
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-semibold text-white group-hover:text-cyan-300 transition-colors flex items-center gap-2">
-                    <span>{item.icon}</span>
-                    <span>Replace {item.saas}</span>
-                  </span>
-                  <ArrowRight className="h-4 w-4 text-white/30 group-hover:text-cyan-300 group-hover:translate-x-0.5 transition" />
+          {SAAS_REPLACEMENTS.map((item) => {
+            const saasIcon = getSaasLogoSrc(item.slug);
+            return (
+              <Link
+                key={item.saas}
+                href={item.href}
+                className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#14171c] p-4 transition-colors hover:border-white/25"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-white group-hover:text-sky-300 transition-colors flex items-center gap-2 min-w-0">
+                      {saasIcon && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={saasIcon}
+                          alt=""
+                          width={18}
+                          height={18}
+                          loading="lazy"
+                          className="h-4.5 w-4.5 shrink-0 rounded object-contain"
+                        />
+                      )}
+                      <span className="truncate">Replace {item.saas}</span>
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-white/30 group-hover:text-sky-300 group-hover:translate-x-0.5 transition" />
+                  </div>
+                  <p className="mt-1 text-xs text-white/45">{item.replaces}</p>
                 </div>
-                <p className="mt-1 text-xs text-white/45">{item.replaces}</p>
-              </div>
 
-              <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between text-xs">
-                <span className="text-white/40">Switch to:</span>
-                <span className="text-cyan-200 font-medium">{item.osAlt}</span>
-              </div>
-            </Link>
-          ))}
+                <div className="mt-3 pt-2.5 border-t border-white/[0.06] flex items-center justify-between gap-2 text-xs">
+                  <span className="text-white/40 shrink-0">Switch to:</span>
+                  <span className="text-sky-200 font-medium truncate">{item.osAlt}</span>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
-      {/* ── Top Blog Articles (Featured on Homepage, rest in /blog) ── */}
-      <section>
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+      {/* ── Buyer Guides (Flat Editorial List) ── */}
+      <section className="border-t border-white/10 pt-8">
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
           <div>
-            <p className="text-xs uppercase tracking-[0.25em] text-cyan-300/80 font-semibold">
-              From the Blog
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">
+              Buyer Guides
             </p>
             <h2 className="mt-1 font-display text-2xl font-bold text-white">
               Best Open-Source Tools by Use Case
@@ -828,67 +747,47 @@ export default function HomeDesktopLanding({
           </div>
           <Link
             href="/blog"
-            className="text-sm text-cyan-300 transition hover:text-cyan-200"
+            className="text-xs font-medium text-sky-300 transition hover:text-sky-200"
           >
-            View all {BEST_TOOL_GUIDES.length} guides in Blog →
+            All {BEST_TOOL_GUIDES.length} buyer guides →
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-2">
-          {BEST_TOOL_GUIDES.slice(0, 4).map((guide) => (
+        <div className="divide-y divide-white/[0.08]">
+          {BEST_TOOL_GUIDES.slice(0, 6).map((guide) => (
             <Link
               key={guide.slug}
               href={guide.href}
-              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition-all hover:border-cyan-400/35 hover:bg-white/[0.06]"
+              className="group flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 py-4 transition"
             >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="inline-flex rounded-full border border-cyan-400/25 bg-cyan-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-200">
-                    {guide.category}
-                  </span>
-                  <ArrowRight className="h-4 w-4 text-white/30 transition group-hover:translate-x-0.5 group-hover:text-cyan-300 shrink-0" />
-                </div>
-                <p className="text-base font-semibold text-white group-hover:text-cyan-300 transition">
+              <div className="space-y-1 min-w-0">
+                <p className="font-display text-base font-semibold text-white group-hover:text-sky-300 transition">
                   {guide.title}
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-white/55 line-clamp-2">
-                  {guide.summary}
-                </p>
+                <p className="text-xs text-white/55 line-clamp-1">{guide.summary}</p>
               </div>
-              <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between gap-2 text-xs">
-                <span className="text-white/40 shrink-0">Top Stack:</span>
-                <span className="text-cyan-200 font-medium truncate">{guide.topTools}</span>
-              </div>
+              <span className="shrink-0 text-xs font-mono text-white/45 group-hover:text-sky-300 transition">
+                {guide.category} →
+              </span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* ── SaaS Tax Savings Calculator ── */}
-      <SaaSTaxCalculator />
-
-      {/* ── FAQ Section ── */}
-      <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 sm:p-8">
-        <p className="text-xs uppercase tracking-[0.25em] text-white/40">Frequently asked questions</p>
-        <h2 className="mt-1 font-display text-2xl font-bold text-white mb-6">About The Cloud Rain</h2>
-        <div className="divide-y divide-white/10">
+      {/* ── Plain-Text Hairline FAQ (Unified With Entire Site) ── */}
+      <section className="border-t border-white/10 pt-8">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">
+          Questions
+        </p>
+        <div className="mt-4 divide-y divide-white/[0.08]">
           {faqs.map((faq, i) => (
-            <div key={i} className="py-4">
-              <button
-                type="button"
-                onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                className="flex w-full items-center justify-between gap-4 text-left transition hover:text-cyan-300"
-              >
-                <span className="text-sm sm:text-base font-medium text-white/90">{faq.q}</span>
-                <ChevronDown
-                  className={`h-4 w-4 text-white/40 transition-transform duration-200 shrink-0 ${
-                    openFaq === i ? "rotate-180 text-cyan-300" : ""
-                  }`}
-                />
-              </button>
-              {openFaq === i && (
-                <p className="mt-3 text-sm leading-relaxed text-white/60">{faq.a}</p>
-              )}
+            <div key={i} className="py-4 first:pt-0">
+              <h3 className="font-display text-sm sm:text-base font-semibold text-white">
+                {faq.q}
+              </h3>
+              <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-white/65">
+                {faq.a}
+              </p>
             </div>
           ))}
         </div>

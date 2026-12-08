@@ -214,7 +214,7 @@ export default function AlternativesListingClient({ alternatives }: Alternatives
 
       <div className="flex items-center justify-between text-xs text-white/50">
         <p>Showing <span className="font-semibold text-white">{filteredAndSorted.length}</span> SaaS alternative hubs</p>
-        <span className="text-[11px] text-white/40">Updated daily with verified pricing & Docker templates</span>
+        <span className="text-[11px] text-white/40">Verified GitHub telemetry &amp; Docker self-hosting guides</span>
       </div>
 
       {filteredAndSorted.length === 0 ? (
@@ -235,13 +235,12 @@ export default function AlternativesListingClient({ alternatives }: Alternatives
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredAndSorted.map((alt) => {
             const pricingModel = VERIFIED_SAAS_PRICING[alt.saas_slug.toLowerCase()];
-            const hasCalculator = Boolean(pricingModel);
 
             return (
               <Link
                 key={alt.id}
                 href={`/alternatives/${alt.saas_slug}`}
-                className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.03] to-white/[0.01] p-5 transition hover:border-cyan-400/40 hover:bg-white/[0.05] hover:shadow-lg hover:shadow-cyan-500/5"
+                className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#14171c] p-5 transition-colors hover:border-white/25"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -251,11 +250,11 @@ export default function AlternativesListingClient({ alternatives }: Alternatives
                         name={alt.saas_name}
                         pricingUrl={pricingModel?.saasPricingUrl}
                       />
-                      <h3 className="truncate font-semibold text-white group-hover:text-cyan-300 transition-colors">
+                      <h3 className="truncate font-semibold text-white group-hover:text-sky-300 transition-colors">
                         {alt.saas_name}
                       </h3>
                     </div>
-                    <span className="shrink-0 text-xs text-cyan-300/80 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
+                    <span className="shrink-0 text-xs text-sky-300/80 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
                       <span>View</span>
                       <ArrowRight className="h-3 w-3" />
                     </span>
@@ -265,18 +264,12 @@ export default function AlternativesListingClient({ alternatives }: Alternatives
                   </p>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px]">
                   <span className="inline-flex items-center gap-1 text-white/50">
-                    <ShieldCheck className="h-3 w-3 text-cyan-400" />
-                    <span>Verified OSS</span>
+                    <ShieldCheck className="h-3 w-3 text-sky-400" />
+                    <span>Verified Open Source</span>
                   </span>
-
-                  {hasCalculator && (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 font-semibold text-emerald-300">
-                      <Calculator className="h-3 w-3" />
-                      <span>Cost Calc</span>
-                    </span>
-                  )}
+                  <span className="text-white/40">Docker &amp; Specs</span>
                 </div>
               </Link>
             );

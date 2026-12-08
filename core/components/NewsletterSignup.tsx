@@ -50,18 +50,18 @@ export default function NewsletterSignup({
 
   if (variant === "card") {
     return (
-      <div className="rounded-3xl border border-cyan-400/25 bg-gradient-to-r from-cyan-950/35 via-white/[0.03] to-emerald-950/20 p-6 md:p-8">
+      <div className="border-t border-white/10 pt-8">
         <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div className="max-w-xl">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.22em] text-cyan-300">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/85">
               <Mail className="h-3.5 w-3.5" />
               <span>Weekly Self-Hosted Digest</span>
             </p>
-            <h2 className="mt-1.5 font-display text-2xl font-bold text-white">
-              Get 5 Verified Open-Source Tools &amp; SaaS-Exit Benchmarks Weekly
+            <h2 className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-white">
+              Get 5 Verified Open-Source Tools &amp; Docker Guides Weekly
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-white/60">
-              Zero spam. One crisp engineering digest with Docker Compose picks, license alerts, and real VPS cost breakdowns.
+            <p className="mt-1 text-xs leading-relaxed text-white/55">
+              Zero spam. One crisp engineering digest with Docker Compose picks, license updates, and new comparisons.
             </p>
           </div>
 
@@ -72,12 +72,12 @@ export default function NewsletterSignup({
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@company.com"
               aria-label="Email address for weekly digest"
-              className="flex-1 rounded-xl border border-white/15 bg-black/50 px-3.5 py-2.5 text-xs text-white placeholder-white/40 focus:border-cyan-400/60 focus:outline-none"
+              className="flex-1 rounded-lg border border-white/15 bg-[#14171c] px-3.5 py-2.5 text-xs text-white placeholder-white/40 focus:border-sky-400/60 focus:outline-none"
             />
             <button
               type="submit"
               disabled={status === "submitting" || status === "done"}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-cyan-300 px-4 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-70"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-sky-400 px-4 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-300 disabled:opacity-70"
             >
               {status === "done" ? (
                 <>

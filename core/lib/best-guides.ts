@@ -188,4 +188,58 @@ export const BEST_TOOL_GUIDES: BestGuideItem[] = [
       "Self-hosted visual SQL & no-code executive dashboards over Postgres and ClickHouse without $75/Creator Tableau fees.",
     topTools: "Metabase, Superset, Redash, Druid, Grafana",
   },
+  {
+    slug: "best-open-source-backend-as-a-service",
+    href: "/best-open-source-backend-as-a-service",
+    title: "Best Open-Source Backend-as-a-Service Platforms (Firebase Alternatives)",
+    category: "Backend & BaaS",
+    summary:
+      "Self-hosted Postgres and SQLite backends with instant REST/GraphQL APIs, auth, and storage replacing Firebase.",
+    topTools: "Supabase, Appwrite, PocketBase, TrailBase, Hasura",
+  },
+  {
+    slug: "best-open-source-headless-cms",
+    href: "/best-open-source-headless-cms",
+    title: "Best Open-Source Headless CMS & Publishing Platforms (2026)",
+    category: "CMS & Publishing",
+    summary:
+      "Structured content modeling, editorial blogs, and collaborative wikis with full database ownership.",
+    topTools: "Strapi, Ghost, Halo, BookStack, Docmost",
+  },
+  {
+    slug: "best-open-source-search-engines",
+    href: "/best-open-source-search-engines",
+    title: "Best Open-Source Search Engines & Vector Databases (2026)",
+    category: "Search & Vectors",
+    summary:
+      "Sub-50ms typo-tolerant instant search and hybrid vector RAG databases replacing Algolia and Pinecone.",
+    topTools: "Meilisearch, Typesense, Qdrant, Chroma, OpenSearch",
+  },
+  {
+    slug: "best-open-source-team-chat-apps",
+    href: "/best-open-source-team-chat-apps",
+    title: "Best Open-Source Team Chat & Slack Alternatives (2026)",
+    category: "Team Communication",
+    summary:
+      "Unlimited searchable message history, topic-threaded async chat, and E2EE Matrix federation on your own server.",
+    topTools: "Mattermost, Rocket.Chat, Zulip, Element, Discourse",
+  },
+  {
+    slug: "best-open-source-customer-support-tools",
+    href: "/best-open-source-customer-support-tools",
+    title: "Best Open-Source Customer Support & Helpdesk Software (2026)",
+    category: "Support & Helpdesk",
+    summary:
+      "Omnichannel live chat widgets, shared email inboxes, and SLA ticketing with unlimited agents replacing Zendesk and Intercom.",
+    topTools: "Chatwoot, Zammad, FreeScout, UVdesk",
+  },
+  {
+    slug: "best-open-source-email-marketing-tools",
+    href: "/best-open-source-email-marketing-tools",
+    title: "Best Open-Source Email Marketing & Newsletter Tools (2026)",
+    category: "Email & Newsletters",
+    summary:
+      "Self-hosted newsletter engines and marketing automation paired with Amazon SES or Postmark—zero subscriber tax.",
+    topTools: "Listmonk, Mautic, Ghost, Formbricks",
+  },
 ];

@@ -7,14 +7,9 @@ import { cleanSeoTitle, isValidSlug } from "@/lib/seo/metadata-text";
 import { marked } from "marked";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import ShareButton from "@/components/ShareButton";
-import AlternativesStackAction from "@/components/alternatives/AlternativesStackAction";
 import { cleanToolMarkdownContent } from "@/lib/clean-tool-content";
-import SavingsCalculator from "@/components/pricing/SavingsCalculator";
 import QuickVerdictCard from "@/components/vs/QuickVerdictCard";
-import ComparisonRadarChart from "@/components/vs/ComparisonRadarChart";
-import CostComparisonBarChart from "@/components/vs/CostComparisonBarChart";
-import { VERIFIED_SAAS_PRICING } from "@/lib/pricing-data";
-import { formatCommitFreshness, formatCompactStars, getToolLogoSrc, isHttpUrl } from "@/lib/tool-visuals";
+import { formatCommitFreshness, getToolLogoSrc, isHttpUrl } from "@/lib/tool-visuals";
 import { formatLicense } from "@/lib/utils/license";
 
 export const revalidate = 3600;
@@ -38,6 +33,7 @@ type ToolLink = {
   name: string;
   slug: string;
   type: "tool" | "alternative";
+  description?: string | null;
   url?: string | null;
   logo_url?: string | null;
   github_stars?: number | null;
@@ -77,7 +73,7 @@ async function getToolLinks(toolA: string, toolB: string): Promise<ToolLink[]> {
     // 1. Fetch matching open_source_tools with real verified metrics
     const { data: openTools } = await supabase
       .from("open_source_tools")
-      .select("slug, name, url, logo_url, github_stars, github_forks, license, language, github_last_commit")
+      .select("slug, name, description, url, logo_url, github_stars, github_forks, license, language, github_last_commit")
       .or(
         `slug.ilike.${normA},slug.ilike.${normB},slug.ilike.${compactA},slug.ilike.${compactB},name.ilike.${toolA.trim()},name.ilike.${toolB.trim()}`
       );
@@ -91,6 +87,7 @@ async function getToolLinks(toolA: string, toolB: string): Promise<ToolLink[]> {
             name: String(t.name),
             slug: String(t.slug),
             type: "tool",
+            description: t.description ? String(t.description) : null,
             url: t.url ? String(t.url) : null,
             logo_url: t.logo_url ? String(t.logo_url) : null,
             github_stars: typeof t.github_stars === "number" ? t.github_stars : null,
@@ -423,6 +420,56 @@ const VS_SEO_OVERRIDES: Record<string, { title: string; description: string }> =
     description:
       "Metabase vs Tableau compared: intuitive SQL/no-code team dashboards on $10 Docker hosting vs Tableau's $15-$75/user/mo license fees.",
   },
+  "dify-vs-n8n": {
+    title: "Dify vs n8n (2026): AI Agent Studio vs Workflow Automation",
+    description:
+      "Compare Dify vs n8n: built-in RAG pipelines & prompt ops vs 400+ SaaS integrations, Docker RAM footprint, licenses, and when to run both.",
+  },
+  "vaultwarden-vs-bitwarden": {
+    title: "Vaultwarden vs Bitwarden (2026): Rust Server vs Official Stack",
+    description:
+      "Vaultwarden vs official Bitwarden self-hosted compared: 30MB Rust SQLite container vs .NET MSSQL stack, app compatibility, and security.",
+  },
+  "vaultwarden-vs-keepassxc": {
+    title: "Vaultwarden vs KeePassXC (2026): Self-Hosted Sync vs Offline",
+    description:
+      "Compare Vaultwarden vs KeePassXC: automatic multi-device browser/mobile sync vs zero-server encrypted .kdbx files and team sharing.",
+  },
+  "immich-vs-nextcloud": {
+    title: "Immich vs Nextcloud (2026): Photo Backup vs Full Cloud Suite",
+    description:
+      "Immich vs Nextcloud compared: CLIP AI photo search and instant mobile timelines vs full Drive file sync, docs, and running both together.",
+  },
+  "paperless-ngx-vs-nextcloud": {
+    title: "Paperless-ngx vs Nextcloud (2026): OCR Archive vs Cloud Drive",
+    description:
+      "Compare Paperless-ngx vs Nextcloud: automated Tesseract OCR, PDF/A archiving & auto-tagging vs two-way file sync and collaborative docs.",
+  },
+  "ollama-vs-llama-cpp": {
+    title: "Ollama vs llama.cpp (2026): Local LLM CLI vs Raw Engine",
+    description:
+      "Ollama vs llama.cpp compared: 1-command model pulls and Modelfiles vs Day-0 GGUF support, custom KV-cache flags, and llama-server tuning.",
+  },
+  "n8n-vs-temporal": {
+    title: "n8n vs Temporal (2026): Visual Automation vs Durable Code",
+    description:
+      "Compare n8n vs Temporal: 400+ visual SaaS connectors in a single container vs deterministic event-sourced microservices workflows in Go/TS.",
+  },
+  "directus-vs-strapi": {
+    title: "Directus vs Strapi (2026): SQL Data Platform vs Headless CMS",
+    description:
+      "Directus vs Strapi compared: introspecting any existing PostgreSQL/MySQL schema vs MIT-licensed headless CMS, GraphQL/REST APIs & plugins.",
+  },
+  "bookstack-vs-outline": {
+    title: "BookStack vs Outline (2026): Structured Wiki vs Modern Docs",
+    description:
+      "Compare BookStack vs Outline: 2-container MIT Laravel wiki with local login vs real-time Notion-style collaborative editor requiring OIDC.",
+  },
+  "grafana-vs-prometheus": {
+    title: "Grafana vs Prometheus (2026): Dashboards vs Metrics Engine",
+    description:
+      "Grafana vs Prometheus explained: why they complement each other, PromQL time-series scraping vs 100+ dashboard sources, and Docker setup.",
+  },
 };
 
 function getSearchTitle(comparison: Comparison): string {
@@ -675,15 +722,30 @@ export default async function ComparisonPage({ params }: ComparisonPageProps) {
     ],
   };
 
-  const saasSlugMatch = Object.keys(VERIFIED_SAAS_PRICING).find(
-    (slug) =>
-      comparison.slug.includes(slug) ||
-      toolA.toLowerCase().includes(slug) ||
-      toolB.toLowerCase().includes(slug)
+  const matchedA = toolLinks.find(
+    (l) =>
+      l.type === "tool" &&
+      (l.name.toLowerCase() === toolA.toLowerCase() ||
+        l.slug.toLowerCase() === toolA.toLowerCase().replace(/[^a-z0-9]+/g, "-"))
   );
+  const matchedB = toolLinks.find(
+    (l) =>
+      l.type === "tool" &&
+      (l.name.toLowerCase() === toolB.toLowerCase() ||
+        l.slug.toLowerCase() === toolB.toLowerCase().replace(/[^a-z0-9]+/g, "-"))
+  );
+  const logoA = getToolLogoSrc(matchedA?.url, matchedA?.logo_url);
+  const logoB = getToolLogoSrc(matchedB?.url, matchedB?.logo_url);
+  const starsA = typeof matchedA?.github_stars === "number" ? matchedA.github_stars : null;
+  const starsB = typeof matchedB?.github_stars === "number" ? matchedB.github_stars : null;
+  const forksA = typeof matchedA?.github_forks === "number" ? matchedA.github_forks : null;
+  const forksB = typeof matchedB?.github_forks === "number" ? matchedB.github_forks : null;
+  const commitA = formatCommitFreshness(matchedA?.github_last_commit);
+  const commitB = formatCommitFreshness(matchedB?.github_last_commit);
+  const hasSideBySideSpecs = Boolean(matchedA || matchedB);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-10">
+    <div className="mx-auto max-w-4xl space-y-8 px-4 py-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(comparisonStructuredData) }}
@@ -694,169 +756,300 @@ export default async function ComparisonPage({ params }: ComparisonPageProps) {
         { label: `${comparison.tool_a} vs ${comparison.tool_b}` },
       ]} />
 
-      <section className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 md:p-8">
-        <p className="text-xs uppercase tracking-[0.25em] text-white/40">Comparison</p>
-        <h1 className="mt-2 font-display text-3xl text-white md:text-5xl">
-          {comparison.tool_a} vs {comparison.tool_b}
-        </h1>
-        {comparison.verified_regenerated_at && (
-          <p className="mt-3 text-sm text-white/60">
-            Last reviewed {new Date(comparison.verified_regenerated_at).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" })} · The Cloud Rain
-          </p>
-        )}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {(() => {
-              const matchedA = toolLinks.find(
-                (l) => l.type === "tool" && l.name.toLowerCase() === toolA.toLowerCase()
-              );
-              const matchedB = toolLinks.find(
-                (l) => l.type === "tool" && l.name.toLowerCase() === toolB.toLowerCase()
-              );
-              const logoA = getToolLogoSrc(matchedA?.url, matchedA?.logo_url);
-              const logoB = getToolLogoSrc(matchedB?.url, matchedB?.logo_url);
-              const starsA = formatCompactStars(matchedA?.github_stars);
-              const starsB = formatCompactStars(matchedB?.github_stars);
-              return (
-                <>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/30 bg-orange-300/10 px-3 py-1 text-xs font-semibold text-orange-200">
+      {/* ── Flat, Borderless Editorial Hero ── */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-300/80">
+              Side-by-Side Comparison
+            </p>
+            <h1 className="mt-1 font-display text-3xl font-bold tracking-tight text-white md:text-4xl">
+              {comparison.tool_a} vs {comparison.tool_b}
+            </h1>
+            {comparison.verified_regenerated_at && (
+              <p className="mt-2 text-xs text-white/50">
+                Last reviewed{" "}
+                {new Date(comparison.verified_regenerated_at).toLocaleDateString("en-US", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  timeZone: "UTC",
+                })}{" "}
+                · The Cloud Rain
+              </p>
+            )}
+          </div>
+
+          <ShareButton
+            title={`${comparison.tool_a} vs ${comparison.tool_b} | The Cloud Rain`}
+            url={`${siteUrl}/vs/${comparison.slug}`}
+          />
+        </div>
+      </section>
+
+      {/* ── Immediate Flat Side-by-Side Spec Matrix (Zero Bulging Cards) ── */}
+      {hasSideBySideSpecs && (
+        <section aria-label="Side by side metrics" className="overflow-x-auto border-t border-white/10">
+          <table className="w-full border-collapse text-left text-xs sm:text-sm">
+            <thead>
+              <tr className="border-b border-white/15">
+                <th className="w-[24%] py-3.5 pr-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/40">
+                  Metric
+                </th>
+                <th className="w-[38%] px-4 py-3.5 font-display text-base font-bold text-white">
+                  <div className="flex items-center gap-2">
                     {logoA && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={logoA}
-                        alt={`${comparison.tool_a} logo`}
-                        width={16}
-                        height={16}
-                        className="h-4 w-4 rounded object-contain"
+                        alt=""
+                        width={20}
+                        height={20}
+                        className="h-5 w-5 rounded object-contain"
                       />
                     )}
                     <span>{comparison.tool_a}</span>
-                    {starsA && <span className="text-amber-300 font-mono">★ {starsA}</span>}
-                  </span>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs font-semibold text-cyan-200">
+                  </div>
+                </th>
+                <th className="w-[38%] px-4 py-3.5 font-display text-base font-bold text-white">
+                  <div className="flex items-center gap-2">
                     {logoB && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={logoB}
-                        alt={`${comparison.tool_b} logo`}
-                        width={16}
-                        height={16}
-                        className="h-4 w-4 rounded object-contain"
+                        alt=""
+                        width={20}
+                        height={20}
+                        className="h-5 w-5 rounded object-contain"
                       />
                     )}
                     <span>{comparison.tool_b}</span>
-                    {starsB && <span className="text-amber-300 font-mono">★ {starsB}</span>}
-                  </span>
-                </>
-              );
-            })()}
-          </div>
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.08]">
+              {(matchedA?.description || matchedB?.description) && (
+                <tr>
+                  <td className="py-3.5 pr-4 align-top text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                    Description
+                  </td>
+                  <td className="px-4 py-3.5 align-top text-xs leading-relaxed text-white/75">
+                    {matchedA?.description
+                      ? stripMarkdown(matchedA.description).slice(0, 190)
+                      : "Commercial / proprietary platform"}
+                  </td>
+                  <td className="px-4 py-3.5 align-top text-xs leading-relaxed text-white/75">
+                    {matchedB?.description
+                      ? stripMarkdown(matchedB.description).slice(0, 190)
+                      : "Commercial / proprietary platform"}
+                  </td>
+                </tr>
+              )}
 
-          <div className="flex items-center gap-2">
-            {toolLinks.filter((l) => l.type === "tool").length > 0 && (
-              <AlternativesStackAction
-                saasName={`${comparison.tool_a} vs ${comparison.tool_b}`}
-                tools={toolLinks.filter((l) => l.type === "tool")}
-              />
-            )}
-            <ShareButton
-              title={`${comparison.tool_a} vs ${comparison.tool_b} | The Cloud Rain`}
-              url={`${siteUrl}/vs/${comparison.slug}`}
-            />
-          </div>
-        </div>
-
-        {/* Live Telemetry & Official Citations Strip */}
-        {(toolLinks.some((l) => l.type === "tool") || saasSlugMatch) && (
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-white/70">
-            {toolLinks
-              .filter((l) => l.type === "tool")
-              .map((l) => {
-                const commitLabel = formatCommitFreshness(l.github_last_commit);
-                return (
-                  <div
-                    key={`meta-${l.slug}`}
-                    className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-1.5"
+              {(starsA !== null || starsB !== null) && (
+                <tr>
+                  <td className="py-3 pr-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                    GitHub Stars
+                  </td>
+                  <td
+                    className={`px-4 py-3 font-mono font-semibold ${
+                      starsA !== null && (starsB === null || starsA > starsB)
+                        ? "bg-emerald-500/[0.06] text-white"
+                        : "text-white/80"
+                    }`}
                   >
-                    <span className="font-semibold text-white">{l.name}:</span>
-                    {l.license && <span className="font-mono text-white/80">{formatLicense(l.license)}</span>}
-                    {l.language && <span className="text-cyan-200/80">{l.language}</span>}
-                    {commitLabel && <span className="text-emerald-300">Active {commitLabel}</span>}
-                    {isHttpUrl(l.url) && (
-                      <a
-                        href={l.url}
+                    {starsA !== null ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>{starsA.toLocaleString("en-US")}</span>
+                        {starsB !== null && starsA > starsB && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-white/35">—</span>
+                    )}
+                  </td>
+                  <td
+                    className={`px-4 py-3 font-mono font-semibold ${
+                      starsB !== null && (starsA === null || starsB > starsA)
+                        ? "bg-emerald-500/[0.06] text-white"
+                        : "text-white/80"
+                    }`}
+                  >
+                    {starsB !== null ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>{starsB.toLocaleString("en-US")}</span>
+                        {starsA !== null && starsB > starsA && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-white/35">—</span>
+                    )}
+                  </td>
+                </tr>
+              )}
+
+              {(forksA !== null || forksB !== null) && (
+                <tr>
+                  <td className="py-3 pr-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                    GitHub Forks
+                  </td>
+                  <td
+                    className={`px-4 py-3 font-mono ${
+                      forksA !== null && (forksB === null || forksA > forksB)
+                        ? "bg-emerald-500/[0.06] text-white font-semibold"
+                        : "text-white/75"
+                    }`}
+                  >
+                    {forksA !== null ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>{forksA.toLocaleString("en-US")}</span>
+                        {forksB !== null && forksA > forksB && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-white/35">—</span>
+                    )}
+                  </td>
+                  <td
+                    className={`px-4 py-3 font-mono ${
+                      forksB !== null && (forksA === null || forksB > forksA)
+                        ? "bg-emerald-500/[0.06] text-white font-semibold"
+                        : "text-white/75"
+                    }`}
+                  >
+                    {forksB !== null ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>{forksB.toLocaleString("en-US")}</span>
+                        {forksA !== null && forksB > forksA && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-white/35">—</span>
+                    )}
+                  </td>
+                </tr>
+              )}
+
+              {(matchedA?.language || matchedB?.language) && (
+                <tr>
+                  <td className="py-3 pr-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                    Language
+                  </td>
+                  <td className="px-4 py-3 font-mono text-white/85">
+                    {matchedA?.language || <span className="text-white/35">—</span>}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-white/85">
+                    {matchedB?.language || <span className="text-white/35">—</span>}
+                  </td>
+                </tr>
+              )}
+
+              {(commitA || commitB) && (
+                <tr>
+                  <td className="py-3 pr-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                    Maintenance
+                  </td>
+                  <td className="px-4 py-3 text-xs">
+                    {commitA ? (
+                      <div>
+                        <span className="font-semibold text-white">Active</span>
+                        <p className="text-emerald-300/90">Last activity {commitA}</p>
+                      </div>
+                    ) : (
+                      <span className="text-white/35">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-xs">
+                    {commitB ? (
+                      <div>
+                        <span className="font-semibold text-white">Active</span>
+                        <p className="text-emerald-300/90">Last activity {commitB}</p>
+                      </div>
+                    ) : (
+                      <span className="text-white/35">—</span>
+                    )}
+                  </td>
+                </tr>
+              )}
+
+              {(matchedA?.license || matchedB?.license) && (
+                <tr>
+                  <td className="py-3 pr-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                    License
+                  </td>
+                  <td className="px-4 py-3 font-mono text-white/85">
+                    {matchedA?.license ? formatLicense(matchedA.license) : "Proprietary"}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-white/85">
+                    {matchedB?.license ? formatLicense(matchedB.license) : "Proprietary"}
+                  </td>
+                </tr>
+              )}
+
+              <tr>
+                <td className="py-3 pr-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                  Links
+                </td>
+                <td className="px-4 py-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {matchedA && (
+                      <Link
+                        href={`/tools/${matchedA.slug}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-cyan-300 underline underline-offset-2 hover:text-cyan-200"
+                        className="font-medium text-sky-300 underline underline-offset-2 hover:text-sky-200"
                       >
-                        Official Site ↗
+                        Specs &amp; Docker
+                      </Link>
+                    )}
+                    {isHttpUrl(matchedA?.url) && (
+                      <a
+                        href={matchedA.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-white/75 underline underline-offset-2 hover:text-white"
+                      >
+                        Official site ↗
                       </a>
                     )}
                   </div>
-                );
-              })}
-            {saasSlugMatch && VERIFIED_SAAS_PRICING[saasSlugMatch]?.saasPricingUrl && (
-              <a
-                href={VERIFIED_SAAS_PRICING[saasSlugMatch].saasPricingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-1.5 text-white/70 hover:border-cyan-400/40 hover:text-cyan-200 transition"
-              >
-                <span>{VERIFIED_SAAS_PRICING[saasSlugMatch].saasName} Official Pricing ↗</span>
-              </a>
-            )}
-          </div>
-        )}
+                </td>
+                <td className="px-4 py-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {matchedB && (
+                      <Link
+                        href={`/tools/${matchedB.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-sky-300 underline underline-offset-2 hover:text-sky-200"
+                      >
+                        Specs &amp; Docker
+                      </Link>
+                    )}
+                    {isHttpUrl(matchedB?.url) && (
+                      <a
+                        href={matchedB.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-white/75 underline underline-offset-2 hover:text-white"
+                      >
+                        Official site ↗
+                      </a>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      )}
 
-        {/* Links to both tool pages & alternatives rendered directly from DB slugs */}
-        {toolLinks.length > 0 && (
-          <div className="mt-6 flex flex-wrap gap-3 border-t border-white/10 pt-5">
-            {toolLinks.map((link) => (
-              <Link
-                key={`${link.type}-${link.slug}`}
-                href={link.type === "tool" ? `/tools/${link.slug}` : `/alternatives/${link.slug}`}
-                className="rounded-full bg-cyan-300/10 border border-cyan-300/30 px-4 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-300/20 transition-colors"
-              >
-                {link.type === "tool" ? `View ${link.name} →` : `Alternatives to ${link.name} →`}
-              </Link>
-            ))}
-          </div>
-        )}
-
-        {/* Quick Jump Anchor Strip */}
-        {tocSections.length > 1 && (
-          <nav aria-label="Comparison sections" className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-4 text-xs">
-            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Jump to:
-            </span>
-            {tocSections.slice(0, 6).map((sec) => (
-              <a
-                key={sec.id}
-                href={`#${sec.id}`}
-                className="rounded-lg border border-slate-700/70 bg-slate-800/60 px-2.5 py-1 text-slate-200 transition hover:border-cyan-400/40 hover:text-cyan-200"
-              >
-                {sec.label}
-              </a>
-            ))}
-            {saasSlugMatch && (
-              <a
-                href="#cost-calculator"
-                className="rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-emerald-300 transition hover:border-emerald-400/40"
-              >
-                Cost Savings
-              </a>
-            )}
-            <a
-              href="#comparison-faq"
-              className="rounded-lg border border-slate-700/70 bg-slate-800/60 px-2.5 py-1 text-slate-200 transition hover:border-cyan-400/40 hover:text-cyan-200"
-            >
-              FAQ
-            </a>
-          </nav>
-        )}
-      </section>
-
-      {/* ── Above-the-Fold Quick Verdict Split Card ── */}
+      {/* ── Flat Quick Verdict (No Bulging Boxes) ── */}
       <QuickVerdictCard
         toolA={toolA}
         toolB={toolB}
@@ -864,155 +1057,93 @@ export default async function ComparisonPage({ params }: ComparisonPageProps) {
         toolLinks={toolLinks}
       />
 
-      {/* ── Interactive 5-Axis SVG Radar Comparison Chart ── */}
-      <ComparisonRadarChart
-        toolA={toolA}
-        toolB={toolB}
-        toolLinks={toolLinks}
-      />
-
-      {/* ── Verified Annual Cost Comparison Bar Chart ── */}
-      {saasSlugMatch && (
-        <CostComparisonBarChart
-          pricing={VERIFIED_SAAS_PRICING[saasSlugMatch]}
-          openSourceToolName={
-            toolA.toLowerCase().includes(saasSlugMatch) ? toolB : toolA
-          }
-        />
-      )}
-
-      <section className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 md:p-8">
+      {/* ── Flat Editorial Comparison Body ── */}
+      <section className="border-t border-white/10 pt-6">
         <div
           className="prose prose-invert max-w-none
             prose-headings:font-display
-            prose-h2:text-2xl prose-h2:text-white prose-h2:mt-8 prose-h2:mb-4
-            prose-h3:text-xl prose-h3:text-white/90 prose-h3:mt-6 prose-h3:mb-3
-            prose-p:text-slate-200/90 prose-p:leading-7
-            prose-li:text-slate-200/90
-            prose-table:text-sm
-            prose-th:text-white prose-th:bg-white/5 prose-th:p-3
-            prose-td:text-slate-200/85 prose-td:p-3 prose-td:border-white/10
+            prose-h2:text-xl sm:prose-h2:text-2xl prose-h2:text-white prose-h2:mt-8 prose-h2:mb-3
+            prose-h3:text-lg prose-h3:text-white/90 prose-h3:mt-5 prose-h3:mb-2
+            prose-p:text-white/70 prose-p:leading-7
+            prose-li:text-white/70
+            prose-table:text-xs sm:prose-table:text-sm
+            prose-th:text-white prose-th:border-b prose-th:border-white/15 prose-th:py-2.5 prose-th:px-3
+            prose-td:text-white/75 prose-td:py-2.5 prose-td:px-3 prose-td:border-b prose-td:border-white/[0.08]
             prose-strong:text-white
-            prose-code:text-cyan-300 prose-code:bg-white/5 prose-code:px-1 prose-code:rounded"
+            prose-code:text-sky-300 prose-code:bg-white/[0.06] prose-code:px-1 prose-code:rounded"
           dangerouslySetInnerHTML={{
             __html: renderedHtml,
           }}
         />
       </section>
 
-      {/* ── Verified Self-Hosted vs. SaaS Cost Savings Calculator ── */}
-      {saasSlugMatch && (
-        <section id="cost-calculator" className="scroll-mt-20">
-          <SavingsCalculator
-            saasSlug={saasSlugMatch}
-            saasName={VERIFIED_SAAS_PRICING[saasSlugMatch].saasName}
-          />
-        </section>
-      )}
-
-      {/* ── Frequently Asked Questions ── */}
-      <section id="comparison-faq" className="scroll-mt-24 rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 md:p-8">
-        <p className="text-xs uppercase tracking-[0.25em] text-white/40">FAQ</p>
-        <h2 className="mt-2 font-display text-2xl text-white">
-          Frequently Asked Questions: {toolA} vs {toolB}
-        </h2>
-        <div className="mt-6 space-y-4">
+      {/* ── Plain-Text Hairline FAQ (Zero Bulging Cards) ── */}
+      <section id="comparison-faq" className="scroll-mt-24 border-t border-white/10 pt-6">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-300/80">
+          Questions
+        </p>
+        <div className="mt-4 divide-y divide-white/[0.08]">
           {comparisonFaqs.map((faq, idx) => (
-            <details
-              key={idx}
-              className="group rounded-xl border border-white/10 bg-white/[0.02] p-4 open:bg-white/[0.04] transition-colors"
-            >
-              <summary className="cursor-pointer list-none flex items-center justify-between text-sm sm:text-base font-semibold text-white/90 group-hover:text-cyan-200">
-                <span>{faq.q}</span>
-                <span className="text-xs text-white/40 group-open:rotate-180 transition-transform ml-3">▼</span>
-              </summary>
-              <p className="mt-3 text-xs sm:text-sm leading-relaxed text-white/70">
+            <div key={idx} className="py-4 first:pt-0">
+              <h3 className="font-display text-sm sm:text-base font-semibold text-white">
+                {faq.q}
+              </h3>
+              <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-white/65">
                 {faq.a}
               </p>
-            </details>
+            </div>
           ))}
         </div>
       </section>
 
-      {relatedComparisons.length > 0 && (
-        <section className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 md:p-8">
-          <p className="text-xs uppercase tracking-[0.25em] text-cyan-300/80">Related Comparisons</p>
-          <h2 className="mt-2 font-display text-2xl text-white">
-            More {toolA} &amp; {toolB} Matchups
-          </h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {relatedComparisons.map((comp) => (
-              <Link
-                key={comp.slug}
-                href={`/vs/${comp.slug}`}
-                className="group flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-sm font-medium text-white/85 transition hover:border-cyan-400/40 hover:text-cyan-200"
-              >
-                <span>{comp.tool_a} vs {comp.tool_b}</span>
-                <span className="text-cyan-300 group-hover:translate-x-0.5 transition-transform">→</span>
-              </Link>
-            ))}
-          </div>
+      {/* ── Flat Related Comparisons & Alternatives ── */}
+      {(relatedComparisons.length > 0 || toolLinks.length > 0) && (
+        <section className="space-y-5 border-t border-white/10 pt-6">
+          {relatedComparisons.length > 0 && (
+            <div className="space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                Related Comparisons
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {relatedComparisons.map((comp) => (
+                  <Link
+                    key={comp.slug}
+                    href={`/vs/${comp.slug}`}
+                    className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-medium text-white/80 transition hover:border-white/35 hover:text-white"
+                  >
+                    {comp.tool_a} vs {comp.tool_b}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {toolLinks.length > 0 && (
+            <div className="space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                Explore Tools &amp; Alternatives
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {toolLinks.map((link) => (
+                  <Link
+                    key={`explore-${link.type}-${link.slug}`}
+                    href={link.type === "tool" ? `/tools/${link.slug}` : `/alternatives/${link.slug}`}
+                    className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-medium text-white/80 transition hover:border-white/35 hover:text-white"
+                  >
+                    {link.type === "tool" ? `${link.name} specs` : `${link.name} alternatives`}
+                  </Link>
+                ))}
+                <Link
+                  href="/vs"
+                  className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-medium text-white/65 transition hover:border-white/35 hover:text-white"
+                >
+                  All comparisons →
+                </Link>
+              </div>
+            </div>
+          )}
         </section>
       )}
-
-      {relatedArticles.length > 0 && (
-        <section className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 md:p-8">
-          <p className="text-xs uppercase tracking-[0.25em] text-white/40">Article Museum</p>
-          <h2 className="mt-2 font-display text-2xl text-white">
-            Related Engineering Deep Dives
-          </h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {relatedArticles.map((art) => (
-              <Link
-                key={art.slug}
-                href={`/article-museum/${art.slug}`}
-                className="group rounded-xl border border-white/10 bg-white/[0.02] p-4 transition hover:border-cyan-400/40"
-              >
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
-                  {art.tool_name}
-                </span>
-                <p className="mt-1 text-xs font-semibold leading-snug text-white group-hover:text-cyan-200 line-clamp-2">
-                  {art.title}
-                </p>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section className="rounded-[2rem] border border-white/10 bg-white/[0.03] p-6">
-        <p className="text-xs uppercase tracking-[0.25em] text-white/40">Explore More</p>
-        <h2 className="mt-2 text-xl text-white">Find the right tool for your stack</h2>
-        <div className="mt-4 flex flex-wrap gap-3">
-          {toolLinks.map((link) => (
-            <Link
-              key={`explore-${link.type}-${link.slug}`}
-              href={link.type === "tool" ? `/tools/${link.slug}` : `/alternatives/${link.slug}`}
-              className="rounded-full border border-white/20 px-4 py-2 text-sm text-white/80 hover:border-white/40 transition"
-            >
-              {link.type === "tool" ? `View ${link.name}` : `Alternatives to ${link.name}`}
-            </Link>
-          ))}
-          <Link
-            href="/best-free-developer-tools"
-            className="rounded-full border border-white/20 px-4 py-2 text-sm text-white/80 hover:border-white/40 transition"
-          >
-            Best Free Developer Tools
-          </Link>
-          <Link
-            href="/free-tools"
-            className="rounded-full border border-white/20 px-4 py-2 text-sm text-white/80 hover:border-white/40 transition"
-          >
-            Browse all tools
-          </Link>
-          <Link
-            href="/vs"
-            className="rounded-full border border-white/20 px-4 py-2 text-sm text-white/80 hover:border-white/40 transition"
-          >
-            More comparisons
-          </Link>
-        </div>
-      </section>
     </div>
   );
 }

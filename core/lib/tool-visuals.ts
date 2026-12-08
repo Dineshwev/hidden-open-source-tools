@@ -1,3 +1,5 @@
+import { TOOL_SCREENSHOT_MAP } from "@/lib/tool-screenshots-manifest";
+
 export function isHttpUrl(value: unknown): value is string {
   if (typeof value !== "string") return false;
   try {
@@ -127,6 +129,23 @@ const SAAS_DOMAIN_MAP: Record<string, string> = {
   zapier: "zapier.com",
   zendesk: "zendesk.com",
 };
+
+export function getToolScreenshotSrc(
+  slug?: string | null,
+  githubRepo?: string | null
+): { src: string; isRealUi: boolean } | null {
+  const key = String(slug || "").toLowerCase().trim();
+  if (key && TOOL_SCREENSHOT_MAP[key]) {
+    return { src: TOOL_SCREENSHOT_MAP[key], isRealUi: true };
+  }
+  if (githubRepo && githubRepo.includes("/")) {
+    return {
+      src: `https://opengraph.githubassets.com/1/${githubRepo}`,
+      isRealUi: false,
+    };
+  }
+  return null;
+}
 
 export function getSaasLogoSrc(saasSlug?: string | null, pricingUrl?: string | null): string | null {
   if (isHttpUrl(pricingUrl)) {

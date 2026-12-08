@@ -99,67 +99,66 @@ export default async function BlogIndexPage() {
 
       {/* Editorial Buyer Guides Hero */}
       <header className="space-y-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-cyan-200">
-            The Cloud Rain Buyer Guides
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <span className="font-semibold uppercase tracking-[0.2em] text-sky-300/85">
+            Buyer Guides
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-white/60">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          <span className="text-white/25">·</span>
+          <span className="text-white/55">
             {BEST_TOOL_GUIDES.length} Independently Audited Guides
           </span>
+          <span className="text-white/25">·</span>
           <Link
             href="/about#methodology"
-            className="inline-flex items-center gap-1 text-xs text-white/50 hover:text-cyan-200 transition"
+            className="inline-flex items-center gap-1 text-white/55 hover:text-white transition"
           >
-            <ShieldCheck className="h-3.5 w-3.5 text-cyan-400" />
-            <span>How We Evaluate Stacks →</span>
+            <ShieldCheck className="h-3.5 w-3.5 text-sky-400" />
+            <span>Methodology →</span>
           </Link>
         </div>
-        <h1 className="font-display text-4xl font-bold text-white md:text-5xl">
+        <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white md:text-5xl">
           Open-Source Buyer Guides &amp; Stack Comparisons
         </h1>
-        <p className="max-w-3xl text-lg leading-relaxed text-white/65">
-          In-depth 2026 engineering guides comparing production-ready, self-hostable open-source software by industry and use case—with SPDX license audits, Docker readiness, and real cost trade-offs.
+        <p className="max-w-3xl text-base leading-relaxed text-white/65">
+          In-depth 2026 engineering guides comparing production-ready, self-hostable open-source software by industry and use case—with SPDX license audits, Docker readiness, and real architecture trade-offs.
         </p>
       </header>
 
       {/* Buyer Guides Grid with Verified Stack Logos */}
-      <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      <section className="grid grid-cols-1 gap-5 border-t border-white/10 pt-8 md:grid-cols-2">
         {BEST_TOOL_GUIDES.map((guide, index) => {
           const stackIcons = resolveGuideIcons(guide.topTools);
           return (
             <Link
               key={guide.slug}
               href={guide.href}
-              className="group flex flex-col justify-between rounded-3xl border border-white/10 bg-white/[0.03] p-6 sm:p-7 transition-all hover:border-cyan-400/35 hover:bg-white/[0.06]"
+              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#14171c] p-6 transition-colors hover:border-white/25"
             >
               <div>
-                <div className="mb-4 flex items-center justify-between gap-2">
+                <div className="mb-3 flex items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex rounded-full border border-cyan-400/25 bg-cyan-400/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-cyan-200">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-300/85">
                       {guide.category}
                     </span>
                     {index < 4 && (
-                      <span className="inline-flex rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">
+                      <span className="rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
                         Featured
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] font-medium text-white/45">
-                    2026 Buyer Guide
-                  </span>
+                  <span className="text-[11px] text-white/40">2026 Guide</span>
                 </div>
 
-                <h2 className="font-display text-2xl font-bold text-white transition group-hover:text-cyan-300">
+                <h2 className="font-display text-xl font-bold text-white transition group-hover:text-sky-300">
                   {guide.title}
                 </h2>
 
-                <p className="mt-3 text-sm leading-relaxed text-white/65">
+                <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-white/60">
                   {guide.summary}
                 </p>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between gap-3">
+              <div className="mt-5 pt-4 border-t border-white/[0.06] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   {stackIcons.length > 0 && (
                     <div className="flex -space-x-1.5 shrink-0">
@@ -169,21 +168,21 @@ export default async function BlogIndexPage() {
                           key={icon.name}
                           src={icon.src}
                           alt={`${icon.name} logo`}
-                          width={24}
-                          height={24}
+                          width={22}
+                          height={22}
                           loading="lazy"
-                          className="h-6 w-6 rounded-full border border-slate-900 bg-slate-950 p-0.5 object-contain"
+                          className="h-5.5 w-5.5 rounded-full border border-[#0d0f12] bg-[#0d0f12] p-0.5 object-contain"
                         />
                       ))}
                     </div>
                   )}
                   <div className="text-xs truncate">
-                    <span className="text-white/40">Top Stack: </span>
-                    <span className="font-medium text-cyan-200">{guide.topTools}</span>
+                    <span className="text-white/40">Stack: </span>
+                    <span className="font-medium text-white/80">{guide.topTools}</span>
                   </div>
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-slate-950 transition group-hover:bg-cyan-300">
-                  Read Guide <ArrowRight className="h-3.5 w-3.5" />
+                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-sky-300 transition group-hover:text-white">
+                  Read <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </div>
             </Link>
