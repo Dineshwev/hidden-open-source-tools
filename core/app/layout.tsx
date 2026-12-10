@@ -139,6 +139,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       suppressHydrationWarning
     >
       <head>
+        <meta
+          name="impact-site-verification"
+          {...({ value: "1fba7df2-c03c-402b-ba90-b6842a2d8b5a" } as Record<string, string>)}
+        />
         <link
           rel="alternate"
           type="application/rss+xml"
