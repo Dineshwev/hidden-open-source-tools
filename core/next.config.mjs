@@ -11,7 +11,7 @@ const nextConfig = {
   },
   images: {
     domains: ["www.google.com", "github.com"],
-    unoptimized: false,
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",

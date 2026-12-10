@@ -1,183 +1,79 @@
-import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
 
-export const runtime = "edge";
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function wrapText(text: string, maxChars: number, maxLines: number): string[] {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let current = "";
+  for (const w of words) {
+    if ((current + " " + w).trim().length <= maxChars) {
+      current = (current + " " + w).trim();
+    } else {
+      if (current) lines.push(current);
+      current = w;
+      if (lines.length >= maxLines) break;
+    }
+  }
+  if (current && lines.length < maxLines) lines.push(current);
+  return lines;
+}
 
 export async function GET(request: NextRequest) {
-  try {
-    const { searchParams } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  const title = searchParams.get("title") || "The Cloud Rain";
+  const subtitle =
+    searchParams.get("subtitle") ||
+    "Curated Directory of Open Source SaaS Alternatives & Self-Hosted Software";
+  const badge = searchParams.get("badge") || "VERIFIED OPEN SOURCE";
+  const category = searchParams.get("category") || "Open Source";
 
-    const title = searchParams.get("title") || "The Cloud Rain";
-    const subtitle = searchParams.get("subtitle") || "Curated Directory of Open Source SaaS Alternatives & Self-Hosted Software";
-    const badge = searchParams.get("badge") || "VERIFIED OPEN SOURCE";
-    const category = searchParams.get("category") || "Open Source";
+  const titleLines = wrapText(title, 34, 2);
+  const subtitleLines = wrapText(subtitle, 64, 2);
 
-    return new ImageResponse(
-      (
-        <div
-          style={{
-            height: "100%",
-            width: "100%",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "space-between",
-            backgroundColor: "#050811",
-            padding: "60px 70px",
-            fontFamily: "sans-serif",
-            position: "relative",
-          }}
-        >
-          {/* Subtle Ambient Glow */}
-          <div
-            style={{
-              position: "absolute",
-              top: "-150px",
-              right: "-150px",
-              width: "500px",
-              height: "500px",
-              borderRadius: "50%",
-              background: "radial-gradient(circle, rgba(6, 182, 212, 0.18) 0%, rgba(5, 8, 17, 0) 70%)",
-            }}
-          />
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050811"/>
+      <stop offset="100%" stop-color="#0b132b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="64" y="56" width="260" height="38" rx="19" fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.45"/>
+  <text x="194" y="81" text-anchor="middle" fill="#38bdf8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" letter-spacing="1.5">${escapeXml(badge.slice(0, 26))}</text>
+  <text x="1136" y="81" text-anchor="end" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600">${escapeXml(category.slice(0, 32))}</text>
+  ${titleLines
+    .map(
+      (line, i) =>
+        `<text x="64" y="${215 + i * 74}" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="58" font-weight="800">${escapeXml(line)}</text>`
+    )
+    .join("\n  ")}
+  ${subtitleLines
+    .map(
+      (line, i) =>
+        `<text x="64" y="${385 + i * 38}" fill="#cbd5e1" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="400">${escapeXml(line)}</text>`
+    )
+    .join("\n  ")}
+  <rect x="64" y="520" width="1072" height="2" fill="url(#accent)" opacity="0.4"/>
+  <text x="64" y="572" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="700">thecloudrain.org</text>
+  <text x="1136" y="572" text-anchor="end" fill="#38bdf8" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="600">Open-Source &amp; Self-Hosted Directory</text>
+</svg>`;
 
-          {/* Top Bar */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              width: "100%",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <div
-                style={{
-                  width: "14px",
-                  height: "14px",
-                  borderRadius: "50%",
-                  backgroundColor: "#22d3ee",
-                }}
-              />
-              <span
-                style={{
-                  fontSize: "20px",
-                  fontWeight: 800,
-                  letterSpacing: "0.15em",
-                  color: "#f8fafc",
-                }}
-              >
-                THE CLOUD RAIN
-              </span>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                padding: "8px 18px",
-                borderRadius: "9999px",
-                backgroundColor: "rgba(34, 211, 238, 0.12)",
-                border: "1px solid rgba(34, 211, 238, 0.3)",
-              }}
-            >
-              <span
-                style={{
-                  fontSize: "15px",
-                  fontWeight: 700,
-                  color: "#67e8f9",
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                }}
-              >
-                {category}
-              </span>
-            </div>
-          </div>
-
-          {/* Main Title & Subtitle */}
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "20px",
-              maxWidth: "1050px",
-            }}
-          >
-            <div
-              style={{
-                fontSize: title.length > 45 ? "50px" : "62px",
-                fontWeight: 900,
-                color: "#ffffff",
-                lineHeight: 1.15,
-                letterSpacing: "-0.03em",
-              }}
-            >
-              {title}
-            </div>
-
-            <div
-              style={{
-                fontSize: "24px",
-                color: "rgba(255, 255, 255, 0.65)",
-                lineHeight: 1.4,
-                maxWidth: "920px",
-              }}
-            >
-              {subtitle}
-            </div>
-          </div>
-
-          {/* Bottom Trust & Feature Strip */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              paddingTop: "24px",
-              borderTop: "1px solid rgba(255, 255, 255, 0.12)",
-              width: "100%",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "24px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <span style={{ color: "#34d399", fontSize: "16px" }}>✓</span>
-                <span style={{ fontSize: "16px", color: "rgba(255, 255, 255, 0.8)", fontWeight: 600 }}>
-                  {badge}
-                </span>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <span style={{ color: "#38bdf8", fontSize: "16px" }}>✓</span>
-                <span style={{ fontSize: "16px", color: "rgba(255, 255, 255, 0.8)", fontWeight: 600 }}>
-                  Self-Hostable
-                </span>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <span style={{ color: "#fbbf24", fontSize: "16px" }}>✓</span>
-                <span style={{ fontSize: "16px", color: "rgba(255, 255, 255, 0.8)", fontWeight: 600 }}>
-                  $0 Subscriptions
-                </span>
-              </div>
-            </div>
-
-            <span
-              style={{
-                fontSize: "17px",
-                fontWeight: 700,
-                color: "#22d3ee",
-              }}
-            >
-              thecloudrain.org
-            </span>
-          </div>
-        </div>
-      ),
-      {
-        width: 1200,
-        height: 630,
-      }
-    );
-  } catch {
-    return new Response("Failed to generate OG image", { status: 500 });
-  }
+  return new Response(svg, {
+    headers: {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": "public, max-age=86400, s-maxage=604800",
+    },
+  });
 }

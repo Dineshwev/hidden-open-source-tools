@@ -1,30 +1,11 @@
 import { NextResponse } from 'next/server';
-import { getAuth } from 'firebase-admin/auth';
-import { initializeApp, getApps, cert } from 'firebase-admin/app';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 
-// Firebase Admin singleton
-function getFirebaseAdmin() {
-  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
+const FIREBASE_JWKS = createRemoteJWKSet(
+  new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
+);
 
-  if (!projectId || !clientEmail || !privateKey) {
-    throw new Error('Firebase Admin credentials are not configured');
-  }
-
-  if (getApps().length === 0) {
-    initializeApp({
-      credential: cert({
-        projectId,
-        clientEmail,
-        privateKey,
-      }),
-    });
-  }
-  return getAuth();
-}
-
-// Get verified Firebase user from request
+// Get verified Firebase user from request (Web Crypto / Cloudflare Workers compatible)
 export async function getServerUser(req: Request) {
   try {
     const authHeader = req.headers.get('Authorization');
@@ -35,16 +16,29 @@ export async function getServerUser(req: Request) {
     if (!idToken || idToken.startsWith('guest:')) {
       return null;
     }
-    const auth = getFirebaseAdmin();
-    const decoded = await auth.verifyIdToken(idToken);
+
+    const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+    if (!projectId) {
+      throw new Error('NEXT_PUBLIC_FIREBASE_PROJECT_ID is not configured');
+    }
+
+    const { payload } = await jwtVerify(idToken, FIREBASE_JWKS, {
+      issuer: `https://securetoken.google.com/${projectId}`,
+      audience: projectId,
+    });
+
+    if (!payload.sub) {
+      return null;
+    }
+
     return {
-      userId: decoded.uid,
-      email: decoded.email || null,
-      role: decoded.role || 'USER'
+      userId: payload.sub,
+      email: typeof payload.email === 'string' ? payload.email : null,
+      role: typeof payload.role === 'string' ? payload.role : 'USER',
     };
   } catch (err: any) {
     const message = String(err?.message || '');
-    if (!message.includes('Firebase Admin credentials are not configured')) {
+    if (!message.includes('not configured')) {
       console.error('[AUTH] Firebase token verification failed:', message);
     }
     return null;
@@ -55,19 +49,19 @@ export async function getServerUser(req: Request) {
 export async function getServerAdmin(req: Request) {
   const user = await getServerUser(req);
   if (!user) return null;
-  
+
   // Check ADMIN_SECRET header as fallback for admin routes
   const adminSecret = req.headers.get('x-admin-secret');
   if (adminSecret === process.env.ADMIN_SECRET) {
     return { ...user, role: 'ADMIN' };
   }
-  
+
   return null;
 }
 
 export function unauthorizedResponse() {
   return NextResponse.json(
-    { error: 'Unauthorized' }, 
+    { error: 'Unauthorized' },
     { status: 401 }
   );
 }

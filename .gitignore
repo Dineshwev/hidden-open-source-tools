@@ -31,3 +31,6 @@ core/build-log.txt
 # OS Files
 .DS_Store
 Thumbs.db
+
+.open-next/
+.wrangler/
